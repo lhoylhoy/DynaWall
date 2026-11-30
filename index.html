@@ -70,12 +70,12 @@
         <!-- Fallback copy is swapped for the time-aware greeting on load -->
         <h1 class="greeting" id="greeting">Good day, Developer.</h1>
 
+        <!-- The second line. The hero above is either the time-of-day greeting or —
+             with `inspiration` on — today's bundled sentence, written into that same
+             `#greeting` node; `script.js` empties this subtitle while it is on, so the
+             block is two lines in every mode. Without the script, this markup is
+             exactly the greeting plus the shipped subtitle. -->
         <p class="subtitle" id="subtitle">What are we building today?</p>
-
-        <!-- The daily inspiration line. Empty in the source — `script.js` fills it from
-             the bundled list when the setting is on, and `.inspiration:empty` collapses
-             it otherwise, so the no-JS look is exactly the greeting plus subtitle. -->
-        <p class="inspiration" id="inspiration"></p>
       </div>
 
       <!-- White satellites, thrown into a loose ring around the greeting by script.js.

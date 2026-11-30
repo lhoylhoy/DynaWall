@@ -70,11 +70,12 @@
         <!-- Fallback copy is swapped for the time-aware greeting on load -->
         <h1 class="greeting" id="greeting">Good day, Developer.</h1>
 
+        <!-- The line under the greeting. `#subtitle` is the user's own sentence and
+             `#inspiration` is the bundled line for today, which *replaces* it while its
+             switch is on — so only one of the two is ever painted and the block stays
+             at two lines. Both start empty/collapsed, so the no-JS look is exactly the
+             greeting plus the shipped subtitle. -->
         <p class="subtitle" id="subtitle">What are we building today?</p>
-
-        <!-- The daily inspiration line. Empty in the source — `script.js` fills it from
-             the bundled list when the setting is on, and `.inspiration:empty` collapses
-             it otherwise, so the no-JS look is exactly the greeting plus subtitle. -->
         <p class="inspiration" id="inspiration"></p>
       </div>
 

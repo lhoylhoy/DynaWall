@@ -105,14 +105,6 @@
   --subtitle-leading: 1.5;
   --subtitle-measure: 46ch;
 
-  /* The daily inspiration line sits under the subtitle: smaller, tracked out and a
-     touch dimmer, so it reads as a footnote to the greeting rather than a second
-     sentence of the subtitle. */
-  --inspiration-size: clamp(0.82rem, 1vw, 1.25rem);
-  --inspiration-weight: 400;
-  --inspiration-tracking: 0.05em;
-  --inspiration-measure: 54ch;
-
   /* Rhythm */
   --content-gap: clamp(0.8rem, 1.6vh, 1.3rem);
 
@@ -483,20 +475,14 @@ body.has-photo .greeting {
   text-shadow: 0 2px 60px rgba(1, 4, 9, 0.8);
 }
 
-body.has-photo .subtitle {
+body.has-photo .subtitle,
+body.has-photo .inspiration {
   /* A busy photo needs a brighter secondary tone to stay legible; taking the
      band's own primary ink and holding it back to 74% keeps that true in every
      palette instead of hard-coding a daylight white. */
   color: var(--text-primary);
   opacity: 0.74;
   text-shadow: 0 1px 30px rgba(1, 4, 9, 0.75);
-}
-
-body.has-photo .inspiration {
-  /* One step quieter than the subtitle on a photo: readable, never louder. */
-  color: var(--text-primary);
-  opacity: 0.6;
-  text-shadow: 0 1px 24px rgba(1, 4, 9, 0.7);
 }
 
 /* ---------------------------------------------------------------------------
@@ -529,7 +515,13 @@ body.has-photo .inspiration {
   transform: translate3d(0, -0.4rem, 0);
 }
 
-.subtitle {
+/* The line under the greeting, whichever sentence is holding it: the user's subtitle
+   or the bundled line for today. They share one rule on purpose — the daily line
+   *replaces* the subtitle instead of sitting under it, so flipping the switch swaps
+   the sentence in place: same size, same measure, same ink, no third line, and the
+   greeting above never moves. */
+.subtitle,
+.inspiration {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--subtitle-size);
@@ -547,36 +539,10 @@ body.has-photo .inspiration {
     opacity var(--theme-fade-duration) var(--ease-out);
 }
 
-/* Let an intentionally cleared subtitle collapse instead of leaving a gap. */
-.subtitle:empty {
-  display: none;
-}
-
-/* ---------------------------------------------------------------------------
-   Daily inspiration
-   One bundled line per local calendar day, switched on by `inspiration`. It is
-   the quietest text on the screen: below the subtitle in size, above it in
-   tracking, and held back so it never competes with the greeting.
-   --------------------------------------------------------------------------- */
-
-.inspiration {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--inspiration-size);
-  font-weight: var(--inspiration-weight);
-  line-height: 1.6;
-  letter-spacing: var(--inspiration-tracking);
-  color: var(--text-secondary);
-  opacity: 0.82;
-  max-width: min(86vw, var(--inspiration-measure));
-  margin-inline: auto;
-  text-wrap: pretty;
-  transition:
-    color var(--theme-fade-duration) var(--ease-out),
-    opacity var(--theme-fade-duration) var(--ease-out);
-}
-
-/* Off — or a host that ships an older page — leaves no gap where the line was. */
+/* A cleared subtitle, or a daily line that is switched off, collapses instead of
+   leaving a gap. This is what lets both nodes sit in the markup while only ever one
+   of them is painted. */
+.subtitle:empty,
 .inspiration:empty {
   display: none;
 }
@@ -1411,7 +1377,6 @@ html.is-suspended .widget-btn {
     --greeting-tracking: -0.02em;
     --greeting-leading: 1.1;
     --subtitle-size: clamp(0.95rem, 3.8vw, 1.2rem);
-    --inspiration-size: clamp(0.78rem, 3.2vw, 1rem);
     --content-gap: 0.7rem;
   }
 }

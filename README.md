@@ -9,14 +9,13 @@ Good evening, Developer.
 What are we building today?
 ```
 
-Turn on **Daily inspiration** and a third line appears with one bundled sentence chosen for the local
-calendar day — 366 of them ship with the wallpaper, so it changes at midnight without a network call,
-an account or a quote API:
+Turn on **Daily inspiration** and the line under the greeting becomes one of 366 bundled sentences,
+chosen for the local calendar day — it replaces that line rather than adding a third one, so it changes
+at midnight without a network call, an account or a quote API:
 
 ```text
 Good evening, Developer.
-What are we building today?
-Small steps still move the map.
+Share the recipe, not just the meal.
 ```
 
 ![DynaWall thumbnail](thumbnail.png)
@@ -85,7 +84,7 @@ Booleans accept `true` / `false`.
 | --- | --- | --- | --- |
 | Name | `name` | `firstName` / `firstname` | `Developer` |
 | Subtitle | `subtitle` | `subtitleText` / `subtitle` | `What are we building today?` |
-| Daily inspiration | `inspiration` (aliases `inspire`, `daily`) | `inspiration` | off |
+| Daily inspiration | `inspiration` (aliases `inspire`, `daily`) | `inspiration` | off — replaces the subtitle while it is on |
 | Palette | `theme` | `theme` | `auto` (`dawn`, `day`, `dusk`, `night`, `custom`) |
 | Background colour | `bgColor` | `bgColor` / `bgcolor` | `#0d1117` (used by `custom`) |
 | Photo slideshow | `slideshow` | `slideshow` | off |

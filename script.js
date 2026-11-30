@@ -3805,21 +3805,32 @@
       }
     }
 
+    /**
+     * The line under the greeting: the user's subtitle, or nothing at all while the
+     * daily inspiration line holds that slot.
+     *
+     * The two never share the screen. `inspiration` on means the bundled line
+     * *replaces* the subtitle — the block stays at two lines and the greeting never
+     * moves — and the hosts hide the subtitle field while the switch is on, so the
+     * setting that is out of sight is also the one that is not painted. The sentence
+     * stays in `localStorage` (and in the host), so switching back restores exactly
+     * what was typed.
+     */
     function applySubtitle() {
-      if (elements.subtitle.textContent !== state.config.subtitle) {
-        elements.subtitle.textContent = state.config.subtitle;
+      const text = state.config.inspiration ? '' : state.config.subtitle;
+      if (elements.subtitle.textContent !== text) {
+        elements.subtitle.textContent = text;
       }
     }
 
     /**
-     * The daily line: one entry per local calendar day, or an empty node when the
-     * setting is off.
+     * The daily line, in the subtitle's slot: one entry per local calendar day, or an
+     * empty node when the setting is off.
      *
      * There is no cross-fade here. The line only turns over at midnight, when nobody
-     * is reading it, and `.inspiration:empty` collapses the node when it is off — so
-     * the wallpaper keeps the subtitle's rhythm instead of leaving a gap where a
-     * quote was. An empty string is what the CSS hides; the host's toggle hides the
-     * content, not the element.
+     * is reading it, and `:empty` collapses the node, so the block never keeps a gap
+     * where a sentence was. An empty string is what the CSS hides; the host's toggle
+     * hides the content, not the element.
      */
     function applyInspiration() {
       if (!elements.inspiration) return false;

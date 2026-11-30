@@ -1008,6 +1008,20 @@ function memberBody(swift, signature) {
   return end === -1 ? swift.slice(start) : swift.slice(start, end);
 }
 
+/**
+ * The Greeting card plus the subtitle control it composes from.
+ *
+ * The field lives in its own member so the daily-line switch can take its place
+ * (`if !preferences.inspiration { subtitleField }`); the shape assertions below are
+ * about the control itself, so they read both members as one.
+ */
+function greetingCardBody(swift) {
+  return [
+    memberBody(swift, 'private var subtitleField: some View'),
+    memberBody(swift, 'private var greetingCard: some View')
+  ].join('\n');
+}
+
 /** The `--bg-radial-accent` of a band as hex: `rgba(56, 139, 253, 0.04)` → `#388bfd`. */
 function accentHex(selector) {
   const rule = cssRule(selector);
@@ -1291,7 +1305,7 @@ test('the preview card is set in the wallpaper’s Outfit face and band inks', (
 
 test('the Greeting card only holds the subtitle field', () => {
   const swift = hostSwift();
-  const greeting = memberBody(swift, 'private var greetingCard: some View');
+  const greeting = greetingCardBody(swift);
   assert.match(
     greeting,
     /TextField\("What are we building today\? \(empty hides\)", text: \$preferences\.subtitleText\)/
@@ -1318,7 +1332,7 @@ test('the Greeting card only holds the subtitle field', () => {
 
 test('the subtitle clear button lives inside a full-width field', () => {
   const swift = hostSwift();
-  const greeting = memberBody(swift, 'private var greetingCard: some View');
+  const greeting = greetingCardBody(swift);
   assert.match(greeting, /\.overlay\(alignment: \.trailing\)/);
   assert.ok(
     !/HStack\(spacing: 6\) \{\s*TextField\("What are we building today\?/.test(greeting),
@@ -1394,7 +1408,7 @@ test('the popover aligns its cards, switches and controls on one grid', () => {
 
   // The subtitle field is set like the other controls (11 pt on the shared plate),
   // and its trailing inset keeps typed text out from under the clear button.
-  const greeting = memberBody(swift, 'private var greetingCard: some View');
+  const greeting = greetingCardBody(swift);
   assert.match(greeting, /\.font\(\.system\(size: 11\)\)/);
   assert.match(greeting, /\.padding\(\.trailing, 14\)/, 'typed text must stop before the button');
   assert.match(
@@ -1940,9 +1954,21 @@ test('the wallpaper ships an empty line node that collapses when it is off', () 
   assert.match(markup, /<p class="inspiration" id="inspiration"><\/p>/, 'the line starts empty');
 
   const css = readText('style.css');
-  assert.match(css, /\.inspiration\s*\{[^}]*font-size:\s*var\(--inspiration-size\)/);
-  assert.match(css, /\.inspiration:empty\s*\{[^}]*display:\s*none/, 'off leaves no gap');
-  assert.match(css, /body\.has-photo \.inspiration\s*\{/, 'a photo lifts it like the subtitle');
+  assert.match(
+    css,
+    /\.subtitle,\s*\n\.inspiration \{/,
+    'the daily line takes the subtitle slot, so they share one rule'
+  );
+  assert.match(
+    css,
+    /\.subtitle:empty,\s*\n\.inspiration:empty \{[^}]*display:\s*none/,
+    'whichever one is empty collapses, so the block never shows a gap'
+  );
+  assert.match(
+    css,
+    /body\.has-photo \.subtitle,\s*\nbody\.has-photo \.inspiration \{/,
+    'a photo lifts both the same way'
+  );
 
   const script = readText('script.js');
   assert.match(
@@ -1952,6 +1978,36 @@ test('the wallpaper ships an empty line node that collapses when it is off', () 
   );
   assert.match(script, /elements\.inspiration\.textContent = text/, 'the node is filled in place');
   assert.match(script, /checkInspiration\(\)/, 'the boundary tick re-reads the line');
+});
+
+test('the daily line replaces the subtitle instead of adding a third one', () => {
+  const script = readText('script.js');
+  const from = script.indexOf('function applySubtitle()');
+  assert.notEqual(from, -1, 'applySubtitle() is missing');
+  const body = script.slice(from, script.indexOf('\n    }', from));
+  assert.match(
+    body,
+    /state\.config\.inspiration \? '' : state\.config\.subtitle/,
+    'the subtitle yields the slot to the daily line'
+  );
+
+  // The greeting is untouched: only the line underneath it changes source.
+  assert.ok(!script.includes('share the greeting'), 'the greeting must not be reused as the slot');
+  const hero = script.slice(script.indexOf('function render('), script.indexOf('function checkInspiration('));
+  assert.match(hero, /buildGreeting\(state\.config\.firstName/, 'the greeting still owns the hero line');
+
+  const swift = readText('macos/DynaWallApp.swift');
+  const cardStart = swift.indexOf('private var greetingCard');
+  assert.notEqual(cardStart, -1, 'the Greeting card is missing');
+  const card = swift.slice(cardStart, swift.indexOf('private var fontFamilyBinding', cardStart));
+  assert.match(card, /if !preferences\.inspiration \{\s*\n\s*subtitleField/, 'the field is gone while the line is on');
+  assert.match(card, /Toggle\("Daily inspiration line"/, 'and the switch that brings it back is right there');
+
+  const form = readText('windows/SettingsForm.cs');
+  assert.match(form, /var subtitle = FieldRow\("Subtitle", subtitleField\)/, 'the row is captured');
+  assert.match(form, /subtitleRow = subtitle;/, 'and kept on the form');
+  assert.match(form, /subtitleRow\.Visible = showSubtitle/, 'the Windows row follows the switch');
+  assert.match(form, /var showSubtitle = !Preferences\.Inspiration;/, 'hidden exactly while the line is on');
 });
 
 test('every host exposes the daily line switch and none duplicates the copy', () => {

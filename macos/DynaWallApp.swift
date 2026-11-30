@@ -3405,7 +3405,11 @@ struct SettingsPopoverView: View {
                         .minimumScaleFactor(0.65)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
-                    if !trimmedSubtitle.isEmpty {
+                    // The daily line takes the subtitle's slot, so the card drops the
+                    // subtitle while the switch is on: the host does not hold today's
+                    // sentence, and inventing a placeholder would be worse than
+                    // showing the block as the page shows it — the greeting alone.
+                    if !preferences.inspiration, !trimmedSubtitle.isEmpty {
                         Text(trimmedSubtitle)
                             .font(WallpaperFont.regular(size: 11, family: preferences.fontFamily))
                             .tracking(WallpaperFont.tracking(size: 11, em: 0.012))
@@ -3553,50 +3557,61 @@ struct SettingsPopoverView: View {
 
     // MARK: Greeting
 
+    /// The subtitle control: a plain field drawn on the card's own chrome, so it is
+    /// the same 11 pt, same-radius plate as the font menu below it instead of a
+    /// second, native one. The trailing inset keeps typed text out from under the
+    /// clear button that lives inside the field's trailing edge.
+    private var subtitleField: some View {
+        TextField("What are we building today? (empty hides)", text: $preferences.subtitleText)
+            .textFieldStyle(.plain)
+            .font(.system(size: 11))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .padding(.trailing, 14)
+            .background(
+                RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
+                    .fill(Color.primary.opacity(0.05))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+            .overlay(alignment: .trailing) {
+                if !preferences.subtitleText.isEmpty {
+                    Button {
+                        preferences.subtitleText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 6)
+                    .help("Hide the subtitle")
+                    .accessibilityLabel("Clear subtitle")
+                }
+            }
+    }
+
     private var greetingCard: some View {
         card(systemImage: "textformat", title: "Greeting") {
-            // A plain field drawn on the card's own chrome, so the subtitle control
-            // is the same 11 pt, same-radius plate as the font menu below it instead
-            // of a second, native one. The trailing inset keeps typed text out from
-            // under the clear button that lives inside the field's trailing edge.
-            TextField("What are we building today? (empty hides)", text: $preferences.subtitleText)
-                .textFieldStyle(.plain)
-                .font(.system(size: 11))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .padding(.trailing, 14)
-                .background(
-                    RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
-                        .fill(Color.primary.opacity(0.05))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                )
-                .overlay(alignment: .trailing) {
-                    if !preferences.subtitleText.isEmpty {
-                        Button {
-                            preferences.subtitleText = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11.5))
-                                .foregroundColor(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.trailing, 6)
-                        .help("Hide the subtitle")
-                        .accessibilityLabel("Clear subtitle")
-                    }
-                }
+            // The sentence under the greeting is the user's; the bundled daily line
+            // borrows that slot. While that switch is on the field is not offered at
+            // all, so what is painted and what can be edited stay the same thing — and
+            // the stored sentence is still there, untouched, when the switch goes back
+            // off. The greeting itself never changes.
+            if !preferences.inspiration {
+                subtitleField
+            }
 
             // The daily line is a switch, not a field: the copy ships with the page
             // (one sentence per local calendar day), so there is nothing to type and
-            // nothing to fetch. It sits under the subtitle exactly as it does on the
-            // desktop.
+            // nothing to fetch. Turning it on puts today's sentence in the subtitle's
+            // place; turning it off brings the user's own line straight back.
             Toggle("Daily inspiration line", isOn: $preferences.inspiration)
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .help("Show one bundled sentence a day under the subtitle")
+                .help("Replace the subtitle with one bundled sentence a day")
         }
     }
 

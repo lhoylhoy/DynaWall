@@ -3714,6 +3714,9 @@
       content: doc.getElementById('content'),
       greeting: doc.getElementById('greeting'),
       subtitle: doc.getElementById('subtitle'),
+      // Absent in a host that ships an older page than this script; every use below
+      // tolerates it, so the greeting and the subtitle keep working either way.
+      inspiration: doc.getElementById('inspiration'),
       themeColor: doc.querySelector('meta[name="theme-color"]'),
       photoLayers: Array.prototype.slice.call(doc.querySelectorAll('.photo'))
     };
@@ -3802,44 +3805,27 @@
       }
     }
 
-    /**
-     * The second line: the user's subtitle, unless the daily line owns the block.
-     *
-     * With the switch on, the wallpaper is a daily line and nothing else — one hero
-     * sentence, no subtitle under it — and every host hides the subtitle field while
-     * it is on, so the setting that is out of sight is also the one that is not
-     * painted. The sentence stays in `localStorage` (and in the host), so switching
-     * back restores exactly what was typed.
-     */
     function applySubtitle() {
-      const text = state.config.inspiration ? '' : state.config.subtitle;
-      if (elements.subtitle.textContent !== text) {
-        elements.subtitle.textContent = text;
+      if (elements.subtitle.textContent !== state.config.subtitle) {
+        elements.subtitle.textContent = state.config.subtitle;
       }
     }
 
     /**
-     * The hero line — the one big sentence on the wallpaper.
+     * The daily line: one entry per local calendar day, or an empty node when the
+     * setting is off.
      *
-     * It is the time-of-day greeting, unless the daily inspiration switch is on: then
-     * today's bundled sentence takes the greeting's place instead of being added
-     * under it. There is no separate node for the quote and no second copy of the
-     * list: the block is `#greeting` above `#subtitle`, and this decides which
-     * sentence the hero gets.
-     *
-     * The line is a pure function of the local date, so it turns over at midnight;
-     * `checkInspiration()` — reached through the clock's one-shot boundary timer — is
-     * what asks for it again.
+     * There is no cross-fade here. The line only turns over at midnight, when nobody
+     * is reading it, and `.inspiration:empty` collapses the node when it is off — so
+     * the wallpaper keeps the subtitle's rhythm instead of leaving a gap where a
+     * quote was. An empty string is what the CSS hides; the host's toggle hides the
+     * content, not the element.
      */
-    function heroLine(now) {
-      if (state.config.inspiration) return buildInspiration(now);
-      return buildGreeting(state.config.firstName, getGreetingPeriod(now));
-    }
-
-    /** Push a hero line through the cross-fade; true when it actually moved. */
-    function swapHero(text) {
-      if (text === state.renderedGreeting) return false;
-      setGreeting(text, true);
+    function applyInspiration() {
+      if (!elements.inspiration) return false;
+      const text = state.config.inspiration ? buildInspiration(new Date()) : '';
+      if (elements.inspiration.textContent === text) return false;
+      elements.inspiration.textContent = text;
       return true;
     }
 
@@ -4349,31 +4335,24 @@
       applyTheme();
       applyTypography();
       applySubtitle();
+      applyInspiration();
       applySlideshow();
       state.period = getGreetingPeriod(new Date());
-      setGreeting(heroLine(new Date()), animate);
+      setGreeting(buildGreeting(state.config.firstName, state.period), animate);
     }
 
-    /**
-     * Re-evaluate the hero line: midnight moves the daily line, and the switch moves
-     * it either way. Returns whether the text changed.
-     */
+    /** Re-evaluate the daily line: only midnight (and the on/off switch) can move it. */
     function checkInspiration() {
-      return swapHero(heroLine(new Date()));
+      return applyInspiration();
     }
 
-    /**
-     * Re-evaluate the period; cross-fades only when the hero line changes.
-     *
-     * Under a daily line the period does not move the text, so `swapHero` reports
-     * that honestly instead of repainting the same sentence four times a day.
-     */
+    /** Re-evaluate the period; cross-fades only when the greeting changes. */
     function checkGreetingPeriod() {
-      const now = new Date();
-      const period = getGreetingPeriod(now);
+      const period = getGreetingPeriod(new Date());
       if (period === state.period) return false;
       state.period = period;
-      return swapHero(heroLine(now));
+      setGreeting(buildGreeting(state.config.firstName, period), true);
+      return true;
     }
 
     /** Re-evaluate the palette; CSS cross-fades it when the band changes. */
@@ -4916,10 +4895,10 @@
       return size > 0 ? size : 16;
     }
 
-    /** The greeting and the subtitle in viewport pixels: satellites keep off them. */
+    /** The greeting, subtitle and daily line in viewport pixels: satellites keep off them. */
     function textRects() {
       const rects = [];
-      ['greeting', 'subtitle'].forEach(function (id) {
+      ['greeting', 'subtitle', 'inspiration'].forEach(function (id) {
         const node = doc.getElementById(id);
         if (!node) return;
         const rect = node.getBoundingClientRect();

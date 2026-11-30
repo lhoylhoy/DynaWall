@@ -79,8 +79,6 @@ internal sealed class SettingsForm : Form
     private readonly SegmentedControl intervalChips = new();
     private readonly BufferedLayout slideshowOptions = new();
     private readonly List<Font> ownedFonts = new();
-    /// <summary>The "Subtitle" row, kept so the daily-line switch can take its place.</summary>
-    private BufferedLayout? subtitleRow;
     private readonly ToolTip tips = new();
     private readonly System.Windows.Forms.Timer debounce = new() { Interval = 250 };
     private bool loading;
@@ -334,15 +332,9 @@ internal sealed class SettingsForm : Form
 
         BuildSlideshowOptions();
 
-        // The subtitle is the sentence the page paints in the second slot — unless the
-        // daily line is on, which borrows that slot. Keeping the row lets the card show
-        // exactly one of the two, the same way the wallpaper does.
-        var subtitle = FieldRow("Subtitle", subtitleField);
-        subtitleRow = subtitle;
-
         AddCard(root, "Greeting",
             FieldRow("First name", firstNameField),
-            subtitle,
+            FieldRow("Subtitle", subtitleField),
             inspirationBox);
 
         AddCard(root, "Typography", FieldRow("Font", BuildFontRow()));
@@ -741,16 +733,6 @@ internal sealed class SettingsForm : Form
         if (slideshowOptions.Visible != slideshow) slideshowOptions.Visible = slideshow;
         if (nextButton.Visible != slideshow) nextButton.Visible = slideshow;
 
-        // The daily line borrows the subtitle's slot, so the field that edits the
-        // subtitle is not offered while it is on. The sentence is kept, so flipping the
-        // switch back brings the user's own line straight back.
-        var showSubtitle = !Preferences.Inspiration;
-        if (subtitleRow is not null && subtitleRow.Visible != showSubtitle)
-        {
-            subtitleRow.Visible = showSubtitle;
-            subtitleRow.Parent?.PerformLayout();
-        }
-
         var canRotate = slideshow && (!controller.Photos.HasFolder || controller.Photos.Count > 0);
         intervalChips.Enabled = canRotate;
         shuffleBox.Enabled = canRotate;
@@ -772,10 +754,7 @@ internal sealed class SettingsForm : Form
 
         preview.Apply(
             GreetingText(),
-            // One sentence lives in that slot: the user's subtitle, or the daily line
-            // (which the page owns, so the miniature simply leaves the slot empty
-            // rather than show a sentence the desktop is not painting).
-            Preferences.Inspiration ? string.Empty : Preferences.Subtitle.Trim(),
+            Preferences.Subtitle.Trim(),
             paused ? "Paused" : band.Label,
             PreviewCaption(paused),
             Preferences.FontFamily,

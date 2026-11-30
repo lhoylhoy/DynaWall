@@ -3129,6 +3129,7 @@ final class DesktopWindowController: NSObject, ObservableObject {
         (function () {
           var greeting = document.getElementById("greeting");
           var subtitle = document.getElementById("subtitle");
+          var inspiration = document.getElementById("inspiration");
           // The first family of the computed stack is what the page actually asked
           // for; checking *that* face, rather than a hard-coded Outfit, is what tells
           // a bundled face apart from a stack that quietly fell through to the tail.
@@ -3139,6 +3140,8 @@ final class DesktopWindowController: NSObject, ObservableObject {
             greeting: greeting ? greeting.textContent.trim() : "",
             subtitle: subtitle ? subtitle.textContent.trim() : "",
             subtitleHidden: subtitle ? getComputedStyle(subtitle).display === "none" : null,
+            inspiration: inspiration ? inspiration.textContent.trim() : "",
+            inspirationHidden: inspiration ? getComputedStyle(inspiration).display === "none" : null,
             background: getComputedStyle(document.body).backgroundColor,
             theme: document.documentElement.getAttribute("data-theme") || "",
             fontFamily: family,
@@ -3184,10 +3187,8 @@ final class DesktopWindowController: NSObject, ObservableObject {
                 let subtitle = state["subtitle"] as? String ?? ""
                 dynaLog("rendered greeting: \(state["greeting"] as? String ?? "<unknown>")")
                 dynaLog("subtitle: \(subtitle.isEmpty ? "<empty>" : subtitle) hidden=\(Self.describe(state["subtitleHidden"]))")
-                // The hero line above is the greeting or, with the switch on, today's
-                // bundled sentence — the page writes it into `#greeting`, so there is
-                // nothing else to read back.
-                dynaLog("daily inspiration: \(self.preferences.inspiration ? "on — the hero line is today's sentence" : "off — time-of-day greeting")")
+                let inspiration = state["inspiration"] as? String ?? ""
+                dynaLog("inspiration: \(inspiration.isEmpty ? "<empty>" : inspiration) hidden=\(Self.describe(state["inspirationHidden"]))")
                 dynaLog("background: \(state["background"] as? String ?? "<unknown>")")
                 dynaLog("palette: \(state["theme"] as? String ?? "<unknown>") (mode: \(self.preferences.themeMode))")
                 dynaLog("font: \(state["fontFamily"] as? String ?? "<unknown>") @ \(state["fontSize"] as? String ?? "?") width=\(Self.describe(state["greetingWidth"])) face=\(Self.describe(state["fontFaceStatus"]))")
@@ -3404,11 +3405,7 @@ struct SettingsPopoverView: View {
                         .minimumScaleFactor(0.65)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
-                    // The daily line takes the subtitle's slot, so the card drops the
-                    // subtitle while the switch is on: the host does not hold today's
-                    // sentence, and inventing a placeholder would be worse than
-                    // showing the slot as the page shows it — one line, the greeting.
-                    if !preferences.inspiration, !trimmedSubtitle.isEmpty {
+                    if !trimmedSubtitle.isEmpty {
                         Text(trimmedSubtitle)
                             .font(WallpaperFont.regular(size: 11, family: preferences.fontFamily))
                             .tracking(WallpaperFont.tracking(size: 11, em: 0.012))
@@ -3556,60 +3553,50 @@ struct SettingsPopoverView: View {
 
     // MARK: Greeting
 
-    /// The subtitle control: a plain field drawn on the card's own chrome, so it is
-    /// the same 11 pt, same-radius plate as the font menu below it instead of a
-    /// second, native one. The trailing inset keeps typed text out from under the
-    /// clear button that lives inside the field's trailing edge.
-    private var subtitleField: some View {
-        TextField("What are we building today? (empty hides)", text: $preferences.subtitleText)
-            .textFieldStyle(.plain)
-            .font(.system(size: 11))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .padding(.trailing, 14)
-            .background(
-                RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
-                    .fill(Color.primary.opacity(0.05))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .overlay(alignment: .trailing) {
-                if !preferences.subtitleText.isEmpty {
-                    Button {
-                        preferences.subtitleText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 11.5))
-                            .foregroundColor(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 6)
-                    .help("Hide the subtitle")
-                    .accessibilityLabel("Clear subtitle")
-                }
-            }
-    }
-
     private var greetingCard: some View {
         card(systemImage: "textformat", title: "Greeting") {
-            // The sentence is the user's; the bundled daily line borrows its slot.
-            // While that switch is on the field is not offered at all, so what is
-            // painted and what can be edited stay the same thing — and the stored
-            // sentence is still there, untouched, when the switch goes back off.
-            if !preferences.inspiration {
-                subtitleField
-            }
+            // A plain field drawn on the card's own chrome, so the subtitle control
+            // is the same 11 pt, same-radius plate as the font menu below it instead
+            // of a second, native one. The trailing inset keeps typed text out from
+            // under the clear button that lives inside the field's trailing edge.
+            TextField("What are we building today? (empty hides)", text: $preferences.subtitleText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 11))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .padding(.trailing, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: Self.controlCornerRadius, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                )
+                .overlay(alignment: .trailing) {
+                    if !preferences.subtitleText.isEmpty {
+                        Button {
+                            preferences.subtitleText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 11.5))
+                                .foregroundColor(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, 6)
+                        .help("Hide the subtitle")
+                        .accessibilityLabel("Clear subtitle")
+                    }
+                }
 
             // The daily line is a switch, not a field: the copy ships with the page
             // (one sentence per local calendar day), so there is nothing to type and
-            // nothing to fetch. Turning it on replaces the subtitle above; turning it
-            // off brings the user's own sentence straight back.
+            // nothing to fetch. It sits under the subtitle exactly as it does on the
+            // desktop.
             Toggle("Daily inspiration line", isOn: $preferences.inspiration)
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .help("Replace the subtitle with one bundled sentence a day")
+                .help("Show one bundled sentence a day under the subtitle")
         }
     }
 

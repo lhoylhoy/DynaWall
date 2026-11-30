@@ -71,6 +71,11 @@
         <h1 class="greeting" id="greeting">Good day, Developer.</h1>
 
         <p class="subtitle" id="subtitle">What are we building today?</p>
+
+        <!-- The daily inspiration line. Empty in the source — `script.js` fills it from
+             the bundled list when the setting is on, and `.inspiration:empty` collapses
+             it otherwise, so the no-JS look is exactly the greeting plus subtitle. -->
+        <p class="inspiration" id="inspiration"></p>
       </div>
 
       <!-- White satellites, thrown into a loose ring around the greeting by script.js.

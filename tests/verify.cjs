@@ -7,8 +7,8 @@
  *
  * Covers the time-of-day boundaries, greeting copy, value normalisation,
  * the four-tier configuration hierarchy, both host IPC bridges, the photo
- * slideshow, the time-aware palette (CSS bands, host dropdowns, macOS parity)
- * and the consistency between the host manifests and script.js.
+ * slideshow, the daily inspiration line, the time-aware palette (CSS bands, host
+ * dropdowns, macOS parity) and the consistency between the host manifests and script.js.
  */
 
 const assert = require('node:assert/strict');
@@ -248,6 +248,7 @@ test('defaults win when every layer is empty', () => {
     slideshowShuffle: true,
     kenBurns: true,
     photoSync: true,
+    inspiration: false,
     widgets: true,
     photos: [],
     fontFamily: 'Outfit',
@@ -272,6 +273,7 @@ test('layers resolve independently per field', () => {
     slideshowShuffle: true,
     kenBurns: false,
     photoSync: true,
+    inspiration: false,
     widgets: true,
     photos: [],
     fontFamily: 'Outfit',
@@ -1299,6 +1301,16 @@ test('the Greeting card only holds the subtitle field', () => {
     1,
     'the subtitle is the only input in the Greeting card'
   );
+  assert.match(
+    greeting,
+    /Toggle\("Daily inspiration line", isOn: \$preferences\.inspiration\)/,
+    'the daily line is a switch, not a second field'
+  );
+  assert.equal(
+    (greeting.match(/Toggle\(/g) || []).length,
+    1,
+    'one switch, drawn on the card chrome like every other host toggle'
+  );
   assert.ok(!greeting.includes('Your first name'), 'the manual first-name field must be gone');
   assert.ok(!greeting.includes('$preferences.firstName'), 'no field binds a stored name');
   assert.ok(!swift.includes('private var greetingHint'), 'the name hint went with the field');
@@ -1699,6 +1711,7 @@ test('Lively defaults match the built-in defaults', () => {
   assert.equal(livelyProperties.slideshowShuffle.value, DynaWall.DEFAULT_CONFIG.slideshowShuffle);
   assert.equal(livelyProperties.kenBurns.value, DynaWall.DEFAULT_CONFIG.kenBurns);
   assert.equal(livelyProperties.photoSync.value, DynaWall.DEFAULT_CONFIG.photoSync);
+  assert.equal(livelyProperties.inspiration.value, DynaWall.DEFAULT_CONFIG.inspiration);
 });
 
 test('the theme control ships in both host manifests', () => {
@@ -1771,6 +1784,7 @@ test('Wallpaper Engine defaults match the built-in defaults', () => {
   assert.equal(properties.slideshowshuffle.value, DynaWall.DEFAULT_CONFIG.slideshowShuffle);
   assert.equal(properties.kenburns.value, DynaWall.DEFAULT_CONFIG.kenBurns);
   assert.equal(properties.photosync.value, DynaWall.DEFAULT_CONFIG.photoSync);
+  assert.equal(properties.inspiration.value, DynaWall.DEFAULT_CONFIG.inspiration);
 });
 
 test('host manifests point at index.html and the shipped assets exist', () => {
@@ -1807,7 +1821,7 @@ test('host manifests point at index.html and the shipped assets exist', () => {
 group('Clock scheduling');
 
 test('the clock is a one-shot boundary timer, not a 30 s poll', () => {
-  assert.deepEqual(DynaWall.CLOCK_BOUNDARY_HOURS, [5, 9, 12, 17, 18, 21]);
+  assert.deepEqual(DynaWall.CLOCK_BOUNDARY_HOURS, [0, 5, 9, 12, 17, 18, 21]);
   const script = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
   assert.ok(!/setInterval\(/.test(script), 'script.js must not poll on an interval any more');
   assert.match(script, /win\.setTimeout\(function \(\) \{/, 'the clock is a one-shot timer');
@@ -1816,15 +1830,16 @@ test('the clock is a one-shot boundary timer, not a 30 s poll', () => {
   assert.equal(DynaWall.CLOCK_REFRESH_MS, 30000);
 });
 
-test('msUntilNextClockBoundary() targets each of the six daily edges', () => {
+test('msUntilNextClockBoundary() targets each of the seven daily edges', () => {
   const hourMs = 60 * 60 * 1000;
   [
+    ['00:00 → 05:00', 0, 5],
     ['05:00 → 09:00', 5, 9],
     ['09:00 → 12:00', 9, 12],
     ['12:00 → 17:00', 12, 17],
     ['17:00 → 18:00', 17, 18],
     ['18:00 → 21:00', 18, 21],
-    ['21:00 → 05:00 (next day)', 21, 5]
+    ['21:00 → 00:00 (next day)', 21, 0]
   ].forEach(([label, from, to]) => {
     const expected = ((to - from + 24) % 24) * hourMs - 30000; // `at()` is h:mm:30
     assert.equal(DynaWall.msUntilNextClockBoundary(at(from, 0)), expected, label);
@@ -1840,12 +1855,131 @@ test('an exact boundary schedules the next one and stays inside setTimeout', () 
   );
   assert.equal(
     DynaWall.msUntilNextClockBoundary(new Date(2026, 0, 15, 23, 30, 0, 0)),
-    5.5 * hourMs,
-    'past the last edge the timer wraps to 05:00'
+    0.5 * hourMs,
+    'past the last edge the timer wraps to midnight, which turns the daily line over'
   );
   [0, 3, 4, 5, 8, 9, 12, 16, 17, 20, 21, 23].forEach((hours) => {
     const wait = DynaWall.msUntilNextClockBoundary(at(hours, 37));
     assert.ok(wait > 0 && wait <= 8 * hourMs, `unexpected wait at ${hours}:37 (${wait} ms)`);
+  });
+});
+
+group('Daily inspiration');
+
+test('the bundled list covers a leap year in unique, short, plain lines', () => {
+  const lines = DynaWall.DAILY_INSPIRATIONS;
+  assert.equal(lines.length, 366, 'one line per day, the leap day included');
+  assert.equal(new Set(lines).size, lines.length, 'every line is unique');
+  lines.forEach((line) => {
+    assert.equal(typeof line, 'string');
+    assert.equal(line, line.trim(), `"${line}" has stray whitespace`);
+    assert.ok(line.length >= 12 && line.length <= 58, `"${line}" is ${line.length} characters`);
+    assert.ok(!/[<>&{}`]/.test(line), `"${line}" carries markup, an entity or a template`);
+    assert.ok(line.endsWith('.'), `"${line}" should read as a sentence`);
+    assert.notEqual(line, DynaWall.DEFAULT_CONFIG.subtitle, 'the daily line is not the subtitle');
+  });
+});
+
+test('the day index is local, stable and DST-safe', () => {
+  assert.equal(DynaWall.dayOfYear(new Date(2026, 0, 1, 0, 0)), 0);
+  assert.equal(DynaWall.dayOfYear(new Date(2026, 0, 1, 23, 59)), 0, 'one local day, one index');
+  assert.equal(DynaWall.dayOfYear(new Date(2026, 11, 31, 12, 0)), 364);
+  assert.equal(DynaWall.dayOfYear(new Date(2024, 11, 31, 12, 0)), 365, 'a leap year has one more');
+  // 2026-03-08 is the US spring-forward date: 23 hours long, still one day.
+  assert.equal(
+    DynaWall.dayOfYear(new Date(2026, 2, 8, 0, 30)),
+    DynaWall.dayOfYear(new Date(2026, 2, 8, 23, 30)),
+    'a 23-hour day cannot round onto the neighbour'
+  );
+  assert.equal(DynaWall.buildInspiration(new Date(2026, 2, 9, 12, 0)), DynaWall.DAILY_INSPIRATIONS[67]);
+});
+
+test('the line turns over once a day and never repeats inside a leap year', () => {
+  const seen = new Set();
+  for (let index = 0; index < 366; index += 1) {
+    seen.add(DynaWall.buildInspiration(new Date(2024, 0, 1 + index, 12, 0)));
+  }
+  assert.equal(seen.size, 366, 'every day of a leap year gets its own line');
+  assert.equal(
+    DynaWall.buildInspiration(new Date(2024, 5, 1, 0, 1)),
+    DynaWall.buildInspiration(new Date(2024, 5, 1, 23, 59)),
+    'a reload, a wake or a host push cannot shuffle the line'
+  );
+});
+
+test('the daily line is off by default, cached, and host-controllable', () => {
+  assert.equal(DynaWall.DEFAULT_CONFIG.inspiration, false, 'off until asked, like the slideshow');
+  assert.equal(DynaWall.STORAGE_KEYS.inspiration, 'dynawall.inspiration');
+  assert.equal(DynaWall.parseQueryParams('').inspiration, undefined, 'a bare page says nothing');
+
+  ['inspiration=on', 'inspire=on', 'daily=on'].forEach((query) => {
+    assert.equal(DynaWall.parseQueryParams(`?${query}`).inspiration, true, query);
+  });
+  ['inspiration=off', 'inspiration=0'].forEach((query) => {
+    assert.equal(DynaWall.parseQueryParams(`?${query}`).inspiration, false, query);
+  });
+
+  assert.deepEqual(DynaWall.mapLivelyProperty('inspiration', true), {
+    field: 'inspiration',
+    value: true
+  });
+  assert.deepEqual(DynaWall.mapWallpaperEngineProperties({ inspiration: { value: true } }), [
+    { field: 'inspiration', value: true }
+  ]);
+
+  const config = DynaWall.resolveConfig({
+    ipc: { inspiration: true },
+    storage: { inspiration: false },
+    defaults: DynaWall.DEFAULT_CONFIG
+  });
+  assert.equal(config.inspiration, true, 'IPC outranks the cache');
+});
+
+test('the wallpaper ships an empty line node that collapses when it is off', () => {
+  const markup = readText('index.html');
+  assert.match(markup, /<p class="inspiration" id="inspiration"><\/p>/, 'the line starts empty');
+
+  const css = readText('style.css');
+  assert.match(css, /\.inspiration\s*\{[^}]*font-size:\s*var\(--inspiration-size\)/);
+  assert.match(css, /\.inspiration:empty\s*\{[^}]*display:\s*none/, 'off leaves no gap');
+  assert.match(css, /body\.has-photo \.inspiration\s*\{/, 'a photo lifts it like the subtitle');
+
+  const script = readText('script.js');
+  assert.match(
+    script,
+    /\['greeting', 'subtitle', 'inspiration'\]\.forEach/,
+    'the satellites keep clear of the third line'
+  );
+  assert.match(script, /elements\.inspiration\.textContent = text/, 'the node is filled in place');
+  assert.match(script, /checkInspiration\(\)/, 'the boundary tick re-reads the line');
+});
+
+test('every host exposes the daily line switch and none duplicates the copy', () => {
+  assert.equal(livelyProperties.inspiration.type, 'checkbox');
+  assert.equal(livelyProperties.inspiration.value, DynaWall.DEFAULT_CONFIG.inspiration);
+  assert.equal(wallpaperProject.general.properties.inspiration.type, 'bool');
+  assert.equal(wallpaperProject.general.properties.inspiration.value, DynaWall.DEFAULT_CONFIG.inspiration);
+
+  const swift = readText('macos/DynaWallApp.swift');
+  assert.match(swift, /static let inspiration = "inspiration"/);
+  assert.match(swift, /livelyPropertyListener\("inspiration", /);
+  assert.match(swift, /fields\.append\("\\"inspiration\\": /);
+  assert.match(swift, /Toggle\("Daily inspiration line", isOn: \$preferences\.inspiration\)/);
+
+  const prefs = readText('windows/Preferences.cs');
+  assert.match(prefs, /public bool Inspiration \{ get; set; \}/);
+  assert.match(prefs, /\("inspiration", Inspiration\)/);
+  assert.match(prefs, /\["inspiration"\] = Inspiration/);
+
+  const form = readText('windows/SettingsForm.cs');
+  assert.match(form, /StyleToggle\(inspirationBox, "Daily inspiration line"\)/);
+  assert.match(form, /Preferences\.Inspiration = inspirationBox\.Checked/);
+
+  // The list lives in script.js alone: duplicating a year of lines in two native
+  // hosts is a second source of truth waiting to drift.
+  DynaWall.DAILY_INSPIRATIONS.forEach((line) => {
+    assert.ok(!swift.includes(line), `macOS duplicated "${line}"`);
+    assert.ok(!prefs.includes(line), `Windows duplicated "${line}"`);
   });
 });
 

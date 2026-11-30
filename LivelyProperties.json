@@ -13,6 +13,11 @@
     "type": "textbox",
     "value": "What are we building today?"
   },
+  "inspiration": {
+    "text": "Daily inspiration line",
+    "type": "checkbox",
+    "value": false
+  },
   "__HEADER_APPEARANCE__": {
     "type": "label",
     "value": "Appearance"

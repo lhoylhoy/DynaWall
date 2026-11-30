@@ -73,6 +73,7 @@ internal sealed class SettingsForm : Form
     private readonly ToggleSwitch shuffleBox = new();
     private readonly ToggleSwitch kenBurnsBox = new();
     private readonly ToggleSwitch photoSyncBox = new();
+    private readonly ToggleSwitch inspirationBox = new();
     private readonly ToggleSwitch widgetsBox = new();
     private readonly ToggleSwitch startupBox = new();
     private readonly SegmentedControl intervalChips = new();
@@ -114,6 +115,7 @@ internal sealed class SettingsForm : Form
         shuffleBox.CheckedChanged += OnOptionChanged;
         kenBurnsBox.CheckedChanged += OnOptionChanged;
         photoSyncBox.CheckedChanged += OnOptionChanged;
+        inspirationBox.CheckedChanged += OnOptionChanged;
         widgetsBox.CheckedChanged += OnOptionChanged;
         intervalChips.SelectedValueChanged += OnOptionChanged;
         startupBox.CheckedChanged += OnStartupChanged;
@@ -322,6 +324,7 @@ internal sealed class SettingsForm : Form
 
         StyleToggle(slideshowBox, "Photo slideshow");
         StyleToggle(photoSyncBox, "Match photos to time of day");
+        StyleToggle(inspirationBox, "Daily inspiration line");
         StyleToggle(widgetsBox, "Apps on the desktop");
         StyleToggle(shuffleBox, "Shuffle the order");
         StyleToggle(kenBurnsBox, "Slow zoom (Ken Burns)");
@@ -331,7 +334,8 @@ internal sealed class SettingsForm : Form
 
         AddCard(root, "Greeting",
             FieldRow("First name", firstNameField),
-            FieldRow("Subtitle", subtitleField));
+            FieldRow("Subtitle", subtitleField),
+            inspirationBox);
 
         AddCard(root, "Typography", FieldRow("Font", BuildFontRow()));
 
@@ -673,6 +677,7 @@ internal sealed class SettingsForm : Form
         shuffleBox.Checked = Preferences.SlideshowShuffle;
         kenBurnsBox.Checked = Preferences.KenBurns;
         photoSyncBox.Checked = Preferences.PhotoSync;
+        inspirationBox.Checked = Preferences.Inspiration;
         widgetsBox.Checked = Preferences.Widgets;
         intervalChips.SetValues(IntervalChoices(), Preferences.SlideshowInterval);
         startupBox.Checked = StartupRegistration.IsEnabled;
@@ -933,6 +938,7 @@ internal sealed class SettingsForm : Form
         Preferences.SlideshowShuffle = shuffleBox.Checked;
         Preferences.KenBurns = kenBurnsBox.Checked;
         Preferences.PhotoSync = photoSyncBox.Checked;
+        Preferences.Inspiration = inspirationBox.Checked;
         Preferences.Widgets = widgetsBox.Checked;
 
         var minutes = intervalChips.SelectedValue;

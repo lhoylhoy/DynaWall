@@ -1436,6 +1436,8 @@ enum LaunchAtLogin {
 final class WallpaperPreferences: ObservableObject {
     enum Key {
         static let subtitle = "subtitleText"
+        /// Whether the page shows its daily inspiration line under the subtitle.
+        static let inspiration = "inspiration"
         static let themePreset = "themePreset"
         static let customColor = "customBgColor"
         static let slideshow = "slideshowEnabled"
@@ -1477,6 +1479,16 @@ final class WallpaperPreferences: ObservableObject {
 
     @Published var subtitleText: String {
         didSet { persist(subtitleText, Key.subtitle) }
+    }
+
+    /// The daily inspiration line under the subtitle.
+    ///
+    /// The copy itself is not duplicated here: `script.js` owns the bundled year of
+    /// lines and picks the one for the local calendar day, so the desktop, Lively and
+    /// Windows all show the same sentence without a second list to keep in sync (and
+    /// with no request leaving the machine). The host stores the switch only.
+    @Published var inspiration: Bool {
+        didSet { persist(inspiration, Key.inspiration) }
     }
 
     /// The palette is always clock-driven now. The popover no longer shows a
@@ -1865,6 +1877,7 @@ final class WallpaperPreferences: ObservableObject {
         photoCount = 0
         photoSync = true
         widgets = true
+        inspiration = false
         fontFamily = WallpaperFont.defaultFamily
         customFontPath = ""
     }
@@ -1887,6 +1900,7 @@ final class WallpaperPreferences: ObservableObject {
             Key.photoCollection: PhotoCollection.custom.rawValue,
             Key.photoSync: true,
             Key.widgets: true,
+            Key.inspiration: false,
             Key.launchAtLogin: false,
             Key.fontFamily: WallpaperFont.defaultFamily,
             Key.customFontPath: ""
@@ -1910,6 +1924,7 @@ final class WallpaperPreferences: ObservableObject {
         defaults.set(PhotoCollection.custom.rawValue, forKey: Key.photoCollection)
         photoSync = defaults.bool(forKey: Key.photoSync)
         widgets = defaults.bool(forKey: Key.widgets)
+        inspiration = defaults.bool(forKey: Key.inspiration)
         launchAtLogin = LaunchAtLogin.isEnabled
         // Bundled families are hidden from the dropdown; an old pick that pointed at
         // one of them lands back on Outfit rather than at an invisible selection.
@@ -1967,6 +1982,7 @@ final class WallpaperPreferences: ObservableObject {
           window.livelyPropertyListener("theme", \(Self.jsLiteral(themeMode)));
           window.livelyPropertyListener("slideshow", \(slideshow ? "true" : "false"));
           window.livelyPropertyListener("photoSync", \(photoSync ? "true" : "false"));
+          window.livelyPropertyListener("inspiration", \(inspiration ? "true" : "false"));
           window.livelyPropertyListener("slideshowInterval", \(slideshowIntervalMinutes));
           window.livelyPropertyListener("slideshowShuffle", \(slideshowShuffle ? "true" : "false"));
           window.livelyPropertyListener("kenBurns", \(kenBurns ? "true" : "false"));
@@ -2022,6 +2038,7 @@ final class WallpaperPreferences: ObservableObject {
         }
         fields.append("\"slideshow\": \(slideshow ? "true" : "false")")
         fields.append("\"photoSync\": \(photoSync ? "true" : "false")")
+        fields.append("\"inspiration\": \(inspiration ? "true" : "false")")
         fields.append("\"slideshowInterval\": \(slideshowIntervalMinutes)")
         fields.append("\"slideshowShuffle\": \(slideshowShuffle ? "true" : "false")")
         fields.append("\"kenBurns\": \(kenBurns ? "true" : "false")")
@@ -3112,6 +3129,7 @@ final class DesktopWindowController: NSObject, ObservableObject {
         (function () {
           var greeting = document.getElementById("greeting");
           var subtitle = document.getElementById("subtitle");
+          var inspiration = document.getElementById("inspiration");
           // The first family of the computed stack is what the page actually asked
           // for; checking *that* face, rather than a hard-coded Outfit, is what tells
           // a bundled face apart from a stack that quietly fell through to the tail.
@@ -3122,6 +3140,8 @@ final class DesktopWindowController: NSObject, ObservableObject {
             greeting: greeting ? greeting.textContent.trim() : "",
             subtitle: subtitle ? subtitle.textContent.trim() : "",
             subtitleHidden: subtitle ? getComputedStyle(subtitle).display === "none" : null,
+            inspiration: inspiration ? inspiration.textContent.trim() : "",
+            inspirationHidden: inspiration ? getComputedStyle(inspiration).display === "none" : null,
             background: getComputedStyle(document.body).backgroundColor,
             theme: document.documentElement.getAttribute("data-theme") || "",
             fontFamily: family,
@@ -3167,6 +3187,8 @@ final class DesktopWindowController: NSObject, ObservableObject {
                 let subtitle = state["subtitle"] as? String ?? ""
                 dynaLog("rendered greeting: \(state["greeting"] as? String ?? "<unknown>")")
                 dynaLog("subtitle: \(subtitle.isEmpty ? "<empty>" : subtitle) hidden=\(Self.describe(state["subtitleHidden"]))")
+                let inspiration = state["inspiration"] as? String ?? ""
+                dynaLog("inspiration: \(inspiration.isEmpty ? "<empty>" : inspiration) hidden=\(Self.describe(state["inspirationHidden"]))")
                 dynaLog("background: \(state["background"] as? String ?? "<unknown>")")
                 dynaLog("palette: \(state["theme"] as? String ?? "<unknown>") (mode: \(self.preferences.themeMode))")
                 dynaLog("font: \(state["fontFamily"] as? String ?? "<unknown>") @ \(state["fontSize"] as? String ?? "?") width=\(Self.describe(state["greetingWidth"])) face=\(Self.describe(state["fontFaceStatus"]))")
@@ -3566,6 +3588,15 @@ struct SettingsPopoverView: View {
                         .accessibilityLabel("Clear subtitle")
                     }
                 }
+
+            // The daily line is a switch, not a field: the copy ships with the page
+            // (one sentence per local calendar day), so there is nothing to type and
+            // nothing to fetch. It sits under the subtitle exactly as it does on the
+            // desktop.
+            Toggle("Daily inspiration line", isOn: $preferences.inspiration)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help("Show one bundled sentence a day under the subtitle")
         }
     }
 

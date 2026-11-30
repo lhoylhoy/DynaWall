@@ -16,8 +16,14 @@
         "type": "textinput",
         "value": "What are we building today?"
       },
-      "theme": {
+      "inspiration": {
         "order": 3,
+        "text": "Daily inspiration line",
+        "type": "bool",
+        "value": false
+      },
+      "theme": {
+        "order": 4,
         "text": "Theme",
         "type": "combo",
         "value": "auto",
@@ -31,31 +37,31 @@
         ]
       },
       "bgcolor": {
-        "order": 4,
+        "order": 5,
         "text": "Background color (custom theme)",
         "type": "color",
         "value": "0.050980 0.066667 0.090196"
       },
       "fontfamily": {
-        "order": 5,
+        "order": 6,
         "text": "Font family (Outfit by default; Google Sans Flex, Space Grotesk and Geist are bundled; any installed font works)",
         "type": "textinput",
         "value": "Outfit"
       },
       "slideshow": {
-        "order": 6,
+        "order": 7,
         "text": "Photo slideshow",
         "type": "bool",
         "value": false
       },
       "photosync": {
-        "order": 7,
+        "order": 8,
         "text": "Match photos to time of day",
         "type": "bool",
         "value": true
       },
       "slideshowinterval": {
-        "order": 8,
+        "order": 9,
         "text": "Rotate every (minutes)",
         "type": "slider",
         "value": 15,
@@ -64,19 +70,19 @@
         "step": 1
       },
       "slideshowshuffle": {
-        "order": 9,
+        "order": 10,
         "text": "Shuffle order",
         "type": "bool",
         "value": true
       },
       "kenburns": {
-        "order": 10,
+        "order": 11,
         "text": "Slow zoom",
         "type": "bool",
         "value": true
       },
       "widgets": {
-        "order": 11,
+        "order": 12,
         "text": "Apps on the desktop",
         "type": "bool",
         "value": true

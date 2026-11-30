@@ -60,6 +60,13 @@ internal sealed class Preferences
     public bool PhotoSync { get; set; } = true;
 
     /// <summary>
+    /// The daily inspiration line under the subtitle: one bundled sentence per local
+    /// calendar day, chosen in <c>script.js</c> (no network, nothing to fetch). Off by
+    /// default, exactly like the slideshow.
+    /// </summary>
+    public bool Inspiration { get; set; }
+
+    /// <summary>
     /// Whether the apps orbit — the <c>+</c> satellite and every app the user added — is
     /// on the wallpaper. On by default; off removes it in the page, stops it drifting and
     /// leaves no click rectangles behind, so the desktop is the Finder's/Explorer's again.
@@ -178,6 +185,7 @@ internal sealed class Preferences
         SlideshowShuffle = true;
         KenBurns = true;
         PhotoSync = true;
+        Inspiration = false;
         Widgets = true;
         FontFamily = DefaultFontFamily;
         CustomFontPath = string.Empty;
@@ -265,6 +273,8 @@ internal sealed class Preferences
         values.Add(("theme", Theme));
         values.Add(("slideshow", Slideshow));
         values.Add(("photoSync", PhotoSync));
+        // The daily inspiration line: a plain boolean the page re-renders in place.
+        values.Add(("inspiration", Inspiration));
         values.Add(("slideshowInterval", SlideshowInterval));
         values.Add(("slideshowShuffle", SlideshowShuffle));
         values.Add(("kenBurns", KenBurns));
@@ -350,6 +360,7 @@ internal sealed class Preferences
             ["theme"] = Theme,
             ["slideshow"] = Slideshow,
             ["photoSync"] = PhotoSync,
+            ["inspiration"] = Inspiration,
             ["slideshowInterval"] = SlideshowInterval,
             ["slideshowShuffle"] = SlideshowShuffle,
             ["kenBurns"] = KenBurns,

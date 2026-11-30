@@ -9,6 +9,16 @@ Good evening, Developer.
 What are we building today?
 ```
 
+Turn on **Daily inspiration** and a third line appears with one bundled sentence chosen for the local
+calendar day — 366 of them ship with the wallpaper, so it changes at midnight without a network call,
+an account or a quote API:
+
+```text
+Good evening, Developer.
+What are we building today?
+Small steps still move the map.
+```
+
 ![DynaWall thumbnail](thumbnail.png)
 
 The same page runs everywhere: the native `DynaWall.app` (menu bar), the native `DynaWall.exe` (tray,
@@ -75,6 +85,7 @@ Booleans accept `true` / `false`.
 | --- | --- | --- | --- |
 | Name | `name` | `firstName` / `firstname` | `Developer` |
 | Subtitle | `subtitle` | `subtitleText` / `subtitle` | `What are we building today?` |
+| Daily inspiration | `inspiration` (aliases `inspire`, `daily`) | `inspiration` | off |
 | Palette | `theme` | `theme` | `auto` (`dawn`, `day`, `dusk`, `night`, `custom`) |
 | Background colour | `bgColor` | `bgColor` / `bgcolor` | `#0d1117` (used by `custom`) |
 | Photo slideshow | `slideshow` | `slideshow` | off |
@@ -88,6 +99,8 @@ Booleans accept `true` / `false`.
 | Imported font file | `fonturl` | — (native apps import files instead) | — |
 
 - Values resolve in this order: **host IPC → host seed → URL parameter → `localStorage` → built-in defaults**.
+- The daily line never repeats inside a year and is identical on every machine: it is the local
+  day-of-year into the bundled list in `script.js`, not a random pick or a download.
 - A colour set without a `theme` pins `custom`; naming a theme at the same time wins, keeping the colour for `custom`.
 - On macOS the greeting name comes from the logged-in account (`NSFullUserName()`); `Developer` is the browser default.
 - `suspend` is a live host flag, not a setting.
@@ -101,7 +114,8 @@ python3 -m http.server 8000    # http://localhost:8000
 ```
 
 Examples: `index.html?name=Alex&bgColor=%230b0f19` · `index.html?theme=night` ·
-`index.html?slideshow=true&interval=1&photoSync=false` to preview the whole library.
+`index.html?inspiration=on` · `index.html?slideshow=true&interval=1&photoSync=false` to preview the
+whole library.
 
 ## Lively Wallpaper
 

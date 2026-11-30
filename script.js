@@ -89,6 +89,10 @@
   const DEFAULT_CONFIG = Object.freeze({
     firstName: 'Developer',
     subtitle: 'What are we building today?',
+    // The daily inspiration line under the subtitle. Off by default, like the
+    // slideshow, so the shipped wallpaper stays the greeting plus one line; on, it
+    // shows the DAILY_INSPIRATIONS entry for the local calendar day.
+    inspiration: false,
     bgColor: '#0d1117',
     // Palette. `auto` walks the clock through dawn → day → dusk → night; any
     // other band pins it, and `custom` uses bgColor as-is.
@@ -119,6 +123,9 @@
   const STORAGE_KEYS = Object.freeze({
     firstName: 'dynawall.firstName',
     subtitle: 'dynawall.subtitle',
+    // Whether the daily inspiration line is on. The line itself is derived from the
+    // date, so only the switch is worth remembering.
+    inspiration: 'dynawall.inspiration',
     bgColor: 'dynawall.bgColor',
     theme: 'dynawall.theme',
     slideshow: 'dynawall.slideshow',
@@ -183,6 +190,395 @@
   const THEME_MODES = Object.freeze(['auto', 'dawn', 'day', 'dusk', 'night', 'custom']);
   /** The clock-driven bands, in the order a day passes through them. */
   const THEMES = Object.freeze(['dawn', 'day', 'dusk', 'night']);
+
+  /* ----------------------------------------------------------------------- *
+   * Daily inspiration
+   * ------------------------------------------------------------------------ */
+
+  /**
+   * The daily inspiration line, one entry per day of the year.
+   *
+   * 366 entries — a full year plus the leap day — so a line never repeats inside
+   * one calendar year and the wallpaper needs no network to offer something new:
+   * `buildInspiration()` picks the entry for the local day-of-year, which makes the
+   * line stable from 00:00 to 00:00 (a reload, a wake or a host push cannot shuffle
+   * it) and identical on every machine.
+   *
+   * These are written for this wallpaper rather than lifted from a quote database:
+   * the free quote APIs either have no licence for redistribution, are CORS-locked
+   * from a page, or are full of misattributed lines — and shipping borrowed text
+   * would drag attribution into an app that deliberately fetches nothing. Keep every
+   * entry short (the subtitle measure is 46ch), unique and plain: no markup, no
+   * trailing spaces, no proper nouns that go stale.
+   */
+  const DAILY_INSPIRATIONS = Object.freeze([
+    'Small steps still move the map.',
+    'Ship the rough version; polish is earned.',
+    'One honest hour beats a distracted day.',
+    'Start before you feel ready, then adjust.',
+    'Attention is the rarest gift you can give.',
+    'Do the next right thing, then the next.',
+    'Make it work, then make it clear.',
+    'Your pace is not the measure of your progress.',
+    'Curiosity turns ordinary days into doors.',
+    'Leave every file a little kinder than you found it.',
+    'Finish one thing before starting three.',
+    'Slow is smooth; smooth is fast.',
+    'The hard part is usually the beginning.',
+    'Write it down; the mind is for thinking.',
+    'Fewer tabs, deeper work.',
+    'Ask the question you are avoiding.',
+    'Name the problem plainly and it shrinks.',
+    'Rest is part of the work, not a break from it.',
+    'Progress hides in unglamorous repetition.',
+    'Choose the task that would hurt most to skip.',
+    'Good taste is built by making bad drafts.',
+    'Let the first version be small and true.',
+    'Courage looks a lot like pressing send.',
+    'Say the simple thing, then stop talking.',
+    'Read the error message twice.',
+    'You can fix a wrong sentence; you cannot fix a blank page.',
+    'Keep the promise you made to yourself.',
+    'Measure what you want to move.',
+    'Take the walk; the answer often lives outside.',
+    'Simplify until it feels obvious.',
+    'The best debugging tool is a nap.',
+    'Protect the morning hour that belongs to you.',
+    'Do it badly on purpose, then improve it.',
+    'A tidy workspace is a quiet invitation.',
+    'Trade perfect plans for honest attempts.',
+    'Some days are for building; some for repairing.',
+    'Listen longer than feels comfortable.',
+    'Ask for help before you need it.',
+    'Deliver less, finish more.',
+    'The deadline you respect becomes a rhythm.',
+    'Say no once and gain an afternoon.',
+    'Learn the rules, then earn the exceptions.',
+    'Keep a list of things you finished.',
+    'Doubt is data; let it inform, not stall.',
+    'Make the smallest useful change.',
+    'You are allowed to start again today.',
+    'Boring consistency outlasts bright bursts.',
+    'Read one page; write one paragraph.',
+    'Leave room in the plan for the day itself.',
+    'Ask what the user actually needs.',
+    'Cut the sentence that only sounds smart.',
+    'Take the smaller win that ships.',
+    'Momentum is a habit of beginnings.',
+    'Set the timer; the work will meet you.',
+    'Repair the system, not just the symptom.',
+    'Be the calm in the middle of the bug.',
+    'Untangle one knot at a time.',
+    'Give the problem a name and a date.',
+    'Your first idea is rarely your best.',
+    'Step away; the pattern will show itself.',
+    'Make something today that outlives the mood.',
+    'Learn in public; the notes help someone.',
+    'Teach the thing you just figured out.',
+    'Take notes like you will forget; you will.',
+    'Read code the way you read poetry.',
+    'Understand the tool before you blame it.',
+    'Practice the part you keep avoiding.',
+    'A question asked early saves a week.',
+    'Copy the technique, not the style.',
+    'Learn one thing deeply this month.',
+    'The tutorial ends where the work begins.',
+    'Test the assumption you like most.',
+    'Prefer the boring solution that lasts.',
+    'Ship the fix and skip the ceremony.',
+    'Write the test that would have caught it.',
+    'Delete more than you add.',
+    'Small functions, small promises, small risks.',
+    'Leave a note for whoever comes next.',
+    'Document the why; the what explains itself.',
+    'Refactor while the idea is fresh.',
+    'Back up the thing you cannot remake.',
+    'Commit often, explain briefly, move on.',
+    'Read the whole error before the fix.',
+    'Fix the cause once; patch the symptom forever.',
+    'Keep the diff small enough to read at lunch.',
+    'Ask why the code is shaped that way.',
+    'Respect the person who debugs your work.',
+    'Measure twice, then measure a third time.',
+    'Build the thing that answers the question.',
+    'Prototype in an hour; decide in ten minutes.',
+    'Let the data settle the argument.',
+    'Good naming is half the design.',
+    'Make the default the safe choice.',
+    'Write for the tired reader.',
+    'Cut half the words and keep the meaning.',
+    'Say what you mean on the first line.',
+    'One idea per paragraph, one purpose per page.',
+    'Read it out loud; the awkward parts will tell.',
+    'Give the reader a reason to keep going.',
+    'End the meeting early; send the notes.',
+    'Make the ask specific enough to answer.',
+    'Reply to the hard email first.',
+    'Write the decision down while the reasons are fresh.',
+    'Ask what happens if nothing changes.',
+    'Choose clarity over cleverness every time.',
+    'Keep the version you can explain.',
+    'Plan for the day you are sick of it.',
+    'Make the handoff easy for future you.',
+    'Automate the second time, not the first.',
+    'Spend the afternoon on the one thing.',
+    'Guard the first ninety minutes.',
+    'Say the deadline out loud and mean it.',
+    'Break the project into one visible step.',
+    'Finish the outline before the polish.',
+    'Start where the energy already is.',
+    'Do the hardest part while it is quiet.',
+    'Batch the small things; protect the deep work.',
+    'Close the tabs you are not reading.',
+    'Silence the pings; the world can wait an hour.',
+    'Write the first line and let it pull you.',
+    'Keep the momentum visible on the wall.',
+    'Count the days you showed up.',
+    'You are not behind; you are here.',
+    'Progress is a direction, not a speed.',
+    'A slow week still counts.',
+    'Rest before you are forced to rest.',
+    'Sleep is the cheapest performance upgrade.',
+    'Drink the water; take the break; come back.',
+    'Breathe out longer than you breathe in.',
+    'Walk away and let the idea settle.',
+    'Say no to protect the yes that matters.',
+    'You can be ambitious and tired at once.',
+    'Ask for the extension before the deadline.',
+    'Forgive the version of you that tried.',
+    'Mistakes are tuition, not verdicts.',
+    'Compare your work to your work last year.',
+    'Notice what you would not change.',
+    'Keep the habit even on the weak days.',
+    'Show up for ten minutes; that usually becomes more.',
+    'The mood will pass; the notes will stay.',
+    'Be patient with the parts that are slow.',
+    'Let today be a small day on purpose.',
+    'Start again without the ceremony.',
+    'You need less permission than you think.',
+    'Nobody is watching as closely as you think.',
+    'Say the kind thing you are thinking.',
+    'Assume good intent, then verify.',
+    'Give someone the benefit of the doubt.',
+    'Praise the behavior you want to see.',
+    'Listen for the need behind the ask.',
+    'Ask a second question before you advise.',
+    'Apologize quickly and mean it.',
+    'Hand out credit like it is free; it is.',
+    'Say thank you with specifics.',
+    'Make room for the quiet teammate.',
+    'Be the person who follows up.',
+    'Answer the question that was asked.',
+    'Write down what went well on the hard day.',
+    'Keep the small ritual that steadies you.',
+    'Take the call in the sunlight.',
+    'Leave the desk tidier than you found it.',
+    'Unsubscribe from the noise you never read.',
+    'Open the window before you open the feed.',
+    'Read something longer than a headline.',
+    'Watch the light change; it is the same app.',
+    'Learn the name of the tree on your street.',
+    'Take the long way home once this week.',
+    'Cook something slowly and pay attention.',
+    'Fix the thing that has been squeaking.',
+    'Water the plant; the habit is the point.',
+    'Put the phone in another room for an hour.',
+    'Sit with the unfinished thing a little longer.',
+    'Make a small thing beautiful today.',
+    'Notice what is already working.',
+    'Say the number out loud; it is kinder.',
+    'Write the letter you never need to send.',
+    'Give the idea a walk before a meeting.',
+    'Keep a page for things that made you curious.',
+    'Read a chapter you will never quote.',
+    'Draw the diagram before the deck.',
+    'Sketch the interface before the code.',
+    'Name the three screens this needs.',
+    'Design for the worst day, not the demo.',
+    'Start the draft before the research ends.',
+    'Make the smallest thing that teaches you.',
+    'Show the work before it is finished.',
+    'Share the draft with the person who will care.',
+    'Ask for feedback on one specific thing.',
+    'Take the note and leave the tone.',
+    'Feedback is a gift wrapped in impatience.',
+    'Do not confuse motion with progress.',
+    'Busy is not the same as useful.',
+    'Pick the one metric that matters this week.',
+    'Say what done looks like.',
+    'Set the scope and defend it.',
+    'Cut the feature nobody asked for.',
+    'Finish the edges; the middle is easy.',
+    'Make the error message kinder.',
+    'Walk the path a new user would walk.',
+    'Test the signup like a stranger.',
+    'Read the logs on a quiet morning.',
+    'Watch the demo; the truth is in the video.',
+    'Record the bug; the fix gets easier.',
+    'Automate the thing you dread doing.',
+    'Delete the shortcut that will confuse you later.',
+    'Keep one copy of the source of truth.',
+    'Name things the way you would say them.',
+    'Document the workaround and its cost.',
+    'Put the date on the decision.',
+    'Review the plan after the sprint, not before.',
+    'Ask the team what slowed them down.',
+    'Fix the process before blaming people.',
+    'Shorten the meeting and keep the agenda.',
+    'Give the estimate as a range.',
+    'Say what you do not know yet.',
+    'Ask for the constraint behind the deadline.',
+    'Say the tradeoff out loud.',
+    'Choose the reversible path when you can.',
+    'Make the rollback as easy as the release.',
+    'Ship on a Tuesday and sleep on it.',
+    'Watch the metrics after the launch.',
+    'Leave the dashboards where the team can see.',
+    'Celebrate the fix, not the fire.',
+    'Blame the system for a moment, then fix it.',
+    'Write the post-mortem without adjectives.',
+    'Keep the lesson and drop the guilt.',
+    'Turn the scary task into three small ones.',
+    'Start with the part you understand.',
+    'Ask the expert for their worst story.',
+    'Steal ten minutes to read the source.',
+    'Understand one layer deeper every week.',
+    'Keep a running list of open questions.',
+    'Answer one old question today.',
+    'Check the assumption before the architecture.',
+    'Prefer the standard until it hurts.',
+    'Measure the cost before the rewrite.',
+    'Keep the interface small enough to remember.',
+    'Make the failure mode boring.',
+    'Design for the user who is tired.',
+    'Write the copy before the layout.',
+    'Pick fonts that get out of the way.',
+    'Remove a border and see if anyone notices.',
+    'Use one colour for meaning, not decoration.',
+    'Let the whitespace do the talking.',
+    'Look up from the screen once an hour.',
+    'The sky is doing something today.',
+    'Some problems dissolve at walking pace.',
+    'Notice what you would miss if it vanished.',
+    'Keep something you do only for joy.',
+    'Play is research you enjoy.',
+    'Make the thing nobody asked for and learn.',
+    'Follow the tangent that keeps returning.',
+    'Keep the notebook; the good line will come back.',
+    'Trust the interest that will not leave you.',
+    'Do the work you would do unpaid, then find a way.',
+    'Choose the problem you want to live with.',
+    'Say what you want plainly, once.',
+    'Ask for the thing; the answer is information.',
+    'Give the idea a year, not a weekend.',
+    'Build the skill that compounds for a decade.',
+    'Trade the shortcut for the understanding.',
+    'Read the primary source; it is shorter.',
+    'Ask who wrote this and why.',
+    'Keep the receipt for your beliefs.',
+    'Change your mind in public and survive.',
+    'Let the evidence win the argument.',
+    'Hold the opinion loosely and the values tightly.',
+    'Be specific; vagueness hides everything.',
+    'Be exact about what you need.',
+    'Give the compliment with the detail attached.',
+    'Ask what would make this easier.',
+    'Offer the help before it is requested.',
+    'Keep the promise small enough to keep.',
+    'Show up on the day you feel invisible.',
+    'Let the work speak; skip the announcement.',
+    'Do the invisible maintenance.',
+    'Thank the person who cleans up after you.',
+    'Leave the shared space better.',
+    'Reply to the message that has waited longest.',
+    'Read the whole proposal before you comment.',
+    'Assume the reader is smart and busy.',
+    'Write the summary last.',
+    'Lead with the ask.',
+    'Cut the caveats that only protect you.',
+    'Say it in the first sentence.',
+    'Keep the paragraph to one idea.',
+    'Use the short word; it is not dumber.',
+    'Kill the adverb and keep the verb.',
+    'Read the sentence backwards to hear it.',
+    'Write like you are explaining it to a friend.',
+    'Make the first draft ugly and fast.',
+    'Edit the next morning with fresh eyes.',
+    'Read your own work as if it were a stranger.',
+    'Remove the sentence you love but do not need.',
+    'Keep the one line that carries the piece.',
+    'Say less and mean it more.',
+    'Practise the pause before the reply.',
+    'Let silence finish the thought.',
+    'Listen to the whole song before you skip.',
+    'Sit through the boring part; it is the point.',
+    'Keep the long view in your pocket.',
+    'Ask what this will look like in a year.',
+    'Choose the effort that compounds.',
+    'Make the habit, not the goal, the plan.',
+    'Let the streak be the reward.',
+    'Be proud of the boring work.',
+    'Count the reps, not the applause.',
+    'Let the applause be extra.',
+    'Take the win without shrinking.',
+    'Enjoy it before you grade it.',
+    'Say this is good and mean it.',
+    'Celebrate the person who helped you.',
+    'Mark the milestone with a walk.',
+    'Rest on the day you finish.',
+    'Leave something for the morning.',
+    'Stop at a good place, not an empty one.',
+    'Leave the sentence half written on purpose.',
+    'Sleep on the decision that can wait.',
+    'Take the break you would give a friend.',
+    'Speak to yourself like a colleague you like.',
+    'Let the mistake be a message, not a label.',
+    'Do the harder right thing quietly.',
+    'Be generous with the benefit of the doubt.',
+    'Keep your word when it is inconvenient.',
+    'Choose honesty over comfort once today.',
+    'Say the hard thing with a soft voice.',
+    'Let the other person be right sometimes.',
+    'Learn the name before the opinion.',
+    'Ask what you can remove from the process.',
+    'Make the meeting shorter than promised.',
+    'Give the answer, then the explanation.',
+    'Be the reason a day feels lighter.',
+    'Leave the light on for the next person.',
+    'Share the recipe, not just the meal.',
+    'Give away the shortcut you paid for.',
+    'Thank the tool that stayed up all night.',
+    'Respect the invisible work around you.',
+    'Notice the person who never asks.',
+    'Check in on the quiet one.',
+    'Send the message you have been drafting.',
+    'Make the call you have been avoiding.',
+    'Ask the question on the tip of your tongue.',
+    'Say the thing that would clear the air.',
+    'Let the honest answer land.',
+    'Keep the door open behind you.',
+    'Teach the thing that took you years.',
+    'Write the guide you wish you had.',
+    'Leave the trail for the next traveller.',
+    'Make the beginning easier for someone.',
+    'Hand over the map you drew.',
+    'Say what you learned the hard way.',
+    'Keep the note that says you were here.',
+    'Add one small good thing to the day.',
+    'Fix the tiny annoyance within reach.',
+    'Pick up the litter on your way.',
+    'Give the extra minute, the extra care.',
+    'Choose the kind interpretation first.',
+    'Let the small kindness count twice.',
+    'Do it once more, then rest.',
+    'Finish the last stubborn edge.',
+    'Send the version you are almost happy with.',
+    'Trust the process you actually follow.',
+    'Keep showing up; the results follow.',
+    'Start the next thing before the glow fades.',
+    'Make tomorrow easier for yourself tonight.',
+    'You have done harder things than today.'
+  ]);
 
   /* ----------------------------------------------------------------------- *
    * Typography
@@ -291,11 +687,12 @@
    */
   const CLOCK_REFRESH_MS = 30 * 1000;
   /**
-   * Every local hour at which something the clock owns changes: 05:00 and 21:00
-   * move the palette, 12:00 and 18:00 move the greeting, and 09:00/17:00 move both.
-   * Keep in sync with `getThemeSlot()` / `getGreetingPeriod()` below.
+   * Every local hour at which something the clock owns changes: 00:00 turns over
+   * the daily inspiration, 05:00 and 21:00 move the palette, 12:00 and 18:00 move
+   * the greeting, and 09:00/17:00 move both. Keep in sync with `getThemeSlot()`,
+   * `getGreetingPeriod()` and `dayOfYear()` below.
    */
-  const CLOCK_BOUNDARY_HOURS = Object.freeze([5, 9, 12, 17, 18, 21]);
+  const CLOCK_BOUNDARY_HOURS = Object.freeze([0, 5, 9, 12, 17, 18, 21]);
   /** Ignore the focus event that arrives with the initial page load. */
   const FOCUS_GRACE_MS = 5000;
   /** Keep in sync with --text-fade-duration in style.css. */
@@ -318,6 +715,34 @@
 
   function buildGreeting(firstName, period) {
     return `Good ${period}, ${firstName}.`;
+  }
+
+  /**
+   * The local calendar day of the year, 0-based (Jan 1 → 0, Dec 31 → 364/365).
+   *
+   * Built from `Date.UTC` of the *local* year/month/day rather than by subtracting
+   * milliseconds from January 1st: on a DST-switch day a millisecond difference is
+   * 23 or 25 hours, which would round the index onto the wrong day and flip the
+   * inspiration line mid-morning.
+   */
+  function dayOfYear(date) {
+    const now = date instanceof Date ? date : new Date();
+    const start = Date.UTC(now.getFullYear(), 0, 1);
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((today - start) / (24 * 60 * 60 * 1000));
+  }
+
+  /**
+   * The inspiration line for a date.
+   *
+   * The index is the day of the year, so the line is the same from 00:00 to 00:00
+   * local time and identical on every machine — no `Math.random()`, nothing cached,
+   * nothing fetched. 366 entries cover a leap year, and `% length` keeps a 365-day
+   * year inside the array (Dec 31 then repeats the Jan 1 line, the one repeat the
+   * calendar forces).
+   */
+  function buildInspiration(date) {
+    return DAILY_INSPIRATIONS[dayOfYear(date) % DAILY_INSPIRATIONS.length];
   }
 
   /**
@@ -753,6 +1178,7 @@
       case 'kenBurns':
       case 'photoSync':
       case 'widgets':
+      case 'inspiration':
         return parseBoolean(rawValue);
       case 'bgColor':
         return normalizeColor(rawValue);
@@ -806,6 +1232,10 @@
     firstname: 'firstName',
     first: 'firstName',
     subtitle: 'subtitle',
+    // The daily inspiration line under the subtitle.
+    inspiration: 'inspiration',
+    inspire: 'inspiration',
+    daily: 'inspiration',
     bg: 'bgColor',
     bgcolor: 'bgColor',
     theme: 'theme',
@@ -831,6 +1261,8 @@
   const LIVELY_FIELDS = Object.freeze({
     firstName: 'firstName',
     subtitleText: 'subtitle',
+    // The daily inspiration line under the subtitle.
+    inspiration: 'inspiration',
     bgColor: 'bgColor',
     theme: 'theme',
     slideshow: 'slideshow',
@@ -852,6 +1284,8 @@
   const WALLPAPER_ENGINE_FIELDS = Object.freeze({
     firstname: 'firstName',
     subtitle: 'subtitle',
+    // The daily inspiration line under the subtitle.
+    inspiration: 'inspiration',
     bgcolor: 'bgColor',
     theme: 'theme',
     slideshow: 'slideshow',
@@ -3280,6 +3714,9 @@
       content: doc.getElementById('content'),
       greeting: doc.getElementById('greeting'),
       subtitle: doc.getElementById('subtitle'),
+      // Absent in a host that ships an older page than this script; every use below
+      // tolerates it, so the greeting and the subtitle keep working either way.
+      inspiration: doc.getElementById('inspiration'),
       themeColor: doc.querySelector('meta[name="theme-color"]'),
       photoLayers: Array.prototype.slice.call(doc.querySelectorAll('.photo'))
     };
@@ -3372,6 +3809,24 @@
       if (elements.subtitle.textContent !== state.config.subtitle) {
         elements.subtitle.textContent = state.config.subtitle;
       }
+    }
+
+    /**
+     * The daily line: one entry per local calendar day, or an empty node when the
+     * setting is off.
+     *
+     * There is no cross-fade here. The line only turns over at midnight, when nobody
+     * is reading it, and `.inspiration:empty` collapses the node when it is off — so
+     * the wallpaper keeps the subtitle's rhythm instead of leaving a gap where a
+     * quote was. An empty string is what the CSS hides; the host's toggle hides the
+     * content, not the element.
+     */
+    function applyInspiration() {
+      if (!elements.inspiration) return false;
+      const text = state.config.inspiration ? buildInspiration(new Date()) : '';
+      if (elements.inspiration.textContent === text) return false;
+      elements.inspiration.textContent = text;
+      return true;
     }
 
     /**
@@ -3880,9 +4335,15 @@
       applyTheme();
       applyTypography();
       applySubtitle();
+      applyInspiration();
       applySlideshow();
       state.period = getGreetingPeriod(new Date());
       setGreeting(buildGreeting(state.config.firstName, state.period), animate);
+    }
+
+    /** Re-evaluate the daily line: only midnight (and the on/off switch) can move it. */
+    function checkInspiration() {
+      return applyInspiration();
     }
 
     /** Re-evaluate the period; cross-fades only when the greeting changes. */
@@ -3908,7 +4369,8 @@
     function syncClock() {
       const themeChanged = checkTheme();
       const greetingChanged = checkGreetingPeriod();
-      return themeChanged || greetingChanged;
+      const inspirationChanged = checkInspiration();
+      return themeChanged || greetingChanged || inspirationChanged;
     }
 
     /** Arrays (the photo list) compare by value, everything else by identity. */
@@ -4433,10 +4895,10 @@
       return size > 0 ? size : 16;
     }
 
-    /** The greeting and the subtitle in viewport pixels: the satellites keep off them. */
+    /** The greeting, subtitle and daily line in viewport pixels: satellites keep off them. */
     function textRects() {
       const rects = [];
-      ['greeting', 'subtitle'].forEach(function (id) {
+      ['greeting', 'subtitle', 'inspiration'].forEach(function (id) {
         const node = doc.getElementById(id);
         if (!node) return;
         const rect = node.getBoundingClientRect();
@@ -5293,6 +5755,10 @@
     getThemeSlot: getThemeSlot,
     msUntilNextClockBoundary: msUntilNextClockBoundary,
     buildGreeting: buildGreeting,
+    /** The daily inspiration: the list, the day index, and the line for a date. */
+    DAILY_INSPIRATIONS: DAILY_INSPIRATIONS,
+    dayOfYear: dayOfYear,
+    buildInspiration: buildInspiration,
     normalizeName: normalizeName,
     parseBoolean: parseBoolean,
     normalizeColor: normalizeColor,

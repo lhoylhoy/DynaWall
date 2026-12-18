@@ -18,7 +18,7 @@ Good evening, Developer.
 Share the recipe, not just the meal.
 ```
 
-![DynaWall thumbnail](thumbnail.png)
+![DynaWall thumbnail](thumbnail.jpg)
 
 The same page runs everywhere: the native `DynaWall.app` (menu bar), the native `DynaWall.exe` (tray,
 Edge WebView2), Lively Wallpaper and Wallpaper Engine. No frameworks, no CDN links, no accounts.
@@ -56,7 +56,7 @@ certutil -hashfile DynaWall-Setup.exe SHA256    # Windows equivalent
 | --- | --- |
 | Greeting | `Good morning/afternoon/evening, {FirstName}.` — morning 05:00–11:59, afternoon 12:00–17:59, evening 18:00–04:59 |
 | Palettes | Four time-aware bands that cross-fade: **dawn** 05:00–08:59, **day** 09:00–16:59, **dusk** 17:00–20:59, **night** 21:00–04:59. Pin a band or use a custom colour |
-| Refresh | One timer per real boundary (05:00 · 09:00 · 12:00 · 17:00 · 18:00 · 21:00) plus wake and focus — nothing polls |
+| Refresh | One timer per real boundary (00:00 · 05:00 · 09:00 · 12:00 · 17:00 · 18:00 · 21:00) plus wake and focus — nothing polls |
 | Slideshow | Off by default. Cross-fades every 1–60 min, in order or shuffled, optional slow zoom, with a scrim that keeps the greeting readable |
 | Time-synced photos | On by default: only photos whose filename names the active band (`dawn`, `day`, `dusk`, `night`) are shown; untagged photos are spread across the four bands |
 | Desktop apps | One `+` satellite opens a frosted **Apps** card: quick-add chips (GitHub, ChatGPT, Claude, YouTube, Spotify, Reddit, Notion, Figma) or paste any `https` address. Every app becomes a satellite that opens in your default browser; the card lists them so you can remove one |
@@ -167,6 +167,9 @@ invariants, sizes the shipped assets and inspects both native hosts, then writes
 findings never fail the run. `--no-report` keeps it on the console, `--report path.md` moves
 the artifact.
 
+`.github/workflows/ci.yml` runs this suite on every pull request (plus a compile of both native
+hosts); `release.yml` runs it again when a release is actually being built.
+
 ## Files
 
 | Path | Purpose |
@@ -178,6 +181,7 @@ the artifact.
 | `project.json` | Wallpaper Engine project and user properties |
 | `assets/fonts/` | Four bundled faces (SIL OFL 1.1) with their licences |
 | `images/` | Twelve bundled wallpapers |
+| `media/source/` | Full-resolution originals behind the curated wallpapers — kept out of every shipped payload |
 | `macos/` | Swift menu bar host (`DynaWallApp.swift`) |
 | `windows/` | .NET 8 WinForms tray host (WebView2) |
 | `tests/verify.cjs` | Test suite run by CI and the release scripts |

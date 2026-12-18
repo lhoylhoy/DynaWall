@@ -2396,6 +2396,10 @@ final class DesktopWindowController: NSObject, ObservableObject {
         for entry in windows {
             applySuspension(to: entry)
         }
+        // A sleeping or locked Mac has nowhere to paint a palette change: the
+        // one-shot clock timer is invalidated on suspend and re-armed on resume
+        // (the resume path also runs `resync()`, which schedules it again).
+        scheduleThemeTimer()
     }
 
     // MARK: Time-aware palette
@@ -2411,14 +2415,14 @@ final class DesktopWindowController: NSObject, ObservableObject {
     /// The previous implementation woke up every 60 s (1,440 times a day) just to
     /// compare the hour. Nothing about the palette can change between 05:00, 09:00,
     /// 17:00 and 21:00, so the timer sleeps until then. A pinned palette never
-    /// consults the clock and a paused wallpaper is not on screen, so neither
-    /// schedules a timer at all.
+    /// consults the clock, and a paused or suspended wallpaper is not on screen,
+    /// so neither schedules a timer at all.
     private func scheduleThemeTimer() {
         themeTimer?.invalidate()
         themeTimer = nil
         scheduledPreset = preferences.themePreset
 
-        guard preferences.themePreset == .auto, !isPaused else { return }
+        guard preferences.themePreset == .auto, !isPaused, !systemSuspended else { return }
         guard let fireDate = ThemeSlot.nextBoundary() else { return }
 
         let interval = max(1, fireDate.timeIntervalSinceNow)
@@ -3017,7 +3021,7 @@ final class DesktopWindowController: NSObject, ObservableObject {
             previewImage = nil
             return
         }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             let image = Self.thumbnail(at: fileURL, maxPixelSize: 720)
             DispatchQueue.main.async {
                 guard let self, token == self.previewImageToken else { return }

@@ -176,8 +176,22 @@ internal sealed class WallpaperController : IDisposable
 
     internal void ApplySuspension()
     {
+        if (disposed) return;
         var suspended = IsSuspended;
         foreach (var window in windows) window.SetSuspended(suspended);
+
+        // The watchdog only exists to notice Explorer going away underneath the
+        // wallpaper. Nothing can change while the session is locked or the display
+        // is asleep, so it is parked with the pages and re-armed on resume — all
+        // resume paths (unlock, power resume, unpause) end here.
+        if (suspended)
+        {
+            watchdog.Stop();
+        }
+        else if (!watchdog.Enabled)
+        {
+            watchdog.Start();
+        }
     }
 
     /// <summary>Re-read the greeting, palette and photos after sleep or unlock.</summary>
@@ -240,11 +254,15 @@ internal sealed class WallpaperController : IDisposable
         if (host == IntPtr.Zero) return;
 
         if (windows.Count == 0 ||
-            windows.Any(window => window.IsDisposed || !window.IsHandleCreated || window.DesktopParent != host))
+            windows.Any(window => window.IsDisposed || !window.IsHandleCreated ||
+                                  window.DesktopParent != host || window.RendererFailed))
         {
+            var crashed = windows.Any(window => window.RendererFailed);
             Log.Write(windows.Count == 0
                 ? "desktop layer is ready; building the wallpaper"
-                : "desktop layer changed (Explorer restarted?); rebuilding the wallpaper");
+                : crashed
+                    ? "a wallpaper page crashed (renderer exited); rebuilding it"
+                    : "desktop layer changed (Explorer restarted?); rebuilding the wallpaper");
             Rebuild();
         }
     }

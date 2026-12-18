@@ -5,6 +5,9 @@
 .Spotlight-V100
 .Trashes
 
+# Machine-local Microsoft developer-tool state (a device id, never shipped)
+Library/
+
 # Editor and temporary files
 *.swp
 *~

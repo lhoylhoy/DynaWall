@@ -1821,11 +1821,15 @@ test('host manifests point at index.html and the shipped assets exist', () => {
       assert.ok(fs.existsSync(path.join(ROOT, asset)), `missing asset: ${asset}`);
     });
 
-  // The README and Lively preview is a 1280×720 render with the greeting baked in,
-  // not the old blank 640×360 gradient.
-  const thumbnail = fs.readFileSync(path.join(ROOT, 'thumbnail.png'));
-  assert.equal(thumbnail.readUInt32BE(16), 1280);
-  assert.equal(thumbnail.readUInt32BE(20), 720);
+  // The README and Lively preview is a small JPEG of the same greeting render,
+  // not the old 1.1 MB 1280×720 PNG.
+  const thumbnail = fs.readFileSync(path.join(ROOT, 'thumbnail.jpg'));
+  assert.equal(thumbnail[0], 0xff, 'thumbnail.jpg must carry the JPEG SOI marker');
+  assert.equal(thumbnail[1], 0xd8, 'thumbnail.jpg must carry the JPEG SOI marker');
+  assert.ok(
+    thumbnail.length < 150 * 1024,
+    `thumbnail.jpg should stay under 150 KB, is ${Math.round(thumbnail.length / 1024)} KB`
+  );
 });
 
 /* -------------------------------------------------------------------------- *
@@ -5430,6 +5434,34 @@ test('the ambient aura breathes on the compositor and stops when hidden', () => 
     /\.wallpaper-container::before\s*{[^}]*animation:\s*none/,
     'reduced motion holds the aura still'
   );
+});
+
+/* -------------------------------------------------------------------------- *
+ * Repository hygiene
+ * -------------------------------------------------------------------------- */
+
+group('Repository hygiene');
+
+test('images/ holds only the bundled collection', () => {
+  const referenced = new Set(DynaWall.BUNDLED_PHOTOS.map((photo) => path.basename(photo)));
+  const strays = fs
+    .readdirSync(path.join(ROOT, 'images'))
+    .filter((file) => !referenced.has(file) && !file.startsWith('.'));
+  assert.deepEqual(
+    strays,
+    [],
+    `images/ holds files nothing rotates through (move them to media/source/): ${strays.join(', ')}`
+  );
+});
+
+test('the source originals in media/source/ are not rotated by the wallpaper', () => {
+  const source = path.join(ROOT, 'media', 'source');
+  assert.ok(fs.existsSync(source), 'media/source/ is where the unused originals live');
+  const rotated = new Set(DynaWall.BUNDLED_PHOTOS.map((photo) => path.basename(photo)));
+  const leaked = fs
+    .readdirSync(source)
+    .filter((file) => /\.(jpe?g|heic|png)$/i.test(file) && rotated.has(file));
+  assert.deepEqual(leaked, [], `a source original is also in the rotation: ${leaked.join(', ')}`);
 });
 
 /* -------------------------------------------------------------------------- *

@@ -61,6 +61,14 @@ internal sealed class WallpaperWindow : Form
 
     internal bool IsReady { get; private set; }
 
+    /// <summary>
+    /// A browser or renderer process died under this window. WebView2 cannot repaint
+    /// the page after that (the window handle is fine, so the watchdog cannot see
+    /// it), and the controller rebuilds the wallpaper instead of leaving a black
+    /// rectangle on the desktop.
+    /// </summary>
+    internal bool RendererFailed { get; private set; }
+
     /// <summary>Where this wallpaper sits on the virtual desktop, in screen pixels.</summary>
     internal Rectangle ScreenBounds => screenBounds;
 
@@ -216,7 +224,18 @@ internal sealed class WallpaperWindow : Form
 
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
-        Log.Write($"web view process failed: {e.ProcessFailedKind}");
+        var kind = e.ProcessFailedKind.ToString();
+        Log.Write($"web view process failed: {kind}");
+
+        // A dead browser or renderer process leaves a black rectangle where the
+        // wallpaper was; the window itself is untouched, so the watchdog cannot
+        // notice. Mark the window stale and let CheckAttachment() rebuild it on the
+        // next tick. Unresponsive and helper-process failures are recovered by
+        // WebView2 itself, so they are logged only.
+        if (kind is "BrowserProcessExited" or "RenderProcessExited" or "FrameRenderProcessExited")
+        {
+            RendererFailed = true;
+        }
     }
 
     /// <summary>

@@ -390,12 +390,28 @@ function jpegDimensions(buffer) {
   return null;
 }
 
-/** Read the pixel dimensions out of a PNG header (IHDR), for the preview card. */
-function pngDimensions(buffer) {
-  if (buffer.length < 24 || buffer.readUInt32BE(0) !== 0x89504e47) return null;
-  const width = buffer.readUInt32BE(16);
-  const height = buffer.readUInt32BE(20);
-  return width > 0 && height > 0 ? { width, height } : null;
+/** Read the pixel dimensions out of a JPEG frame header (SOF0…SOF15), for the preview card. */
+function jpegDimensions(buffer) {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 9 < buffer.length) {
+    if (buffer[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    const marker = buffer[offset + 1];
+    // SOF0..SOF15 carry the frame size, except the Huffman/arithmetic tables
+    // (C4, C8, CC) and the restart markers that share the range.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const height = buffer.readUInt16BE(offset + 5);
+      const width = buffer.readUInt16BE(offset + 7);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    const length = buffer.readUInt16BE(offset + 2);
+    if (length < 2) return null;
+    offset += 2 + length;
+  }
+  return null;
 }
 
 function gzipSize(relativePath) {
@@ -449,9 +465,10 @@ function simulateClockDay(start) {
 function auditTimers() {
   group('1. Timer & wakeup budget (24 h simulation)');
 
-  // A fixed local Monday: the boundary maths is calendar-based, so this is
-  // reproducible on any machine (and DST-free in most zones).
-  const day = simulateClockDay(new Date(2026, 0, 5, 0, 0, 0, 0));
+  // A fixed local Monday, half an hour past midnight: every boundary on the clock
+  // list (including 00:00, added with the daily line) then falls inside the window
+  // exactly once, so the count is the steady-state cost of a running wallpaper.
+  const day = simulateClockDay(new Date(2026, 0, 5, 0, 30, 0, 0));
   const poll30s = Math.round(DAY_MS / DynaWall.CLOCK_REFRESH_MS);
   const poll60s = Math.round(DAY_MS / 60000);
 
@@ -460,7 +477,7 @@ function auditTimers() {
   metric('Clock wakeups per 24 h (60 s poll)', poll60s);
   metric('Wakeup reduction vs 30 s polling', `${Math.round(poll30s / Math.max(1, day.wakeups))}×`);
   metric('Shortest sleep inside the day', micros(day.smallest));
-  metric('Longest sleep inside the day', micros(day.largest), '21:00 → midnight is the last one; the 8 h overnight sleep is clipped to the day');
+  metric('Longest sleep inside the day', micros(day.largest), '12:00 → 17:00 is the longest gap; each boundary costs one wakeup');
 
   note(
     `one-shot clock timer: ${day.wakeups} wakeups/day ` +
@@ -468,7 +485,7 @@ function auditTimers() {
   );
   note(`30 s polling would cost ${poll30s}/day; 60 s polling ${poll60s}/day`);
 
-  check('the clock costs exactly six wakeups a day', () => {
+  check('the clock costs exactly one wakeup per boundary', () => {
     if (day.wakeups !== DynaWall.CLOCK_BOUNDARY_HOURS.length) {
       throw new Error(`expected ${DynaWall.CLOCK_BOUNDARY_HOURS.length}, measured ${day.wakeups}`);
     }
@@ -1272,26 +1289,24 @@ function auditAssets() {
   metric('style.css', bytes(fileSize('style.css')), `${readText('style.css').split('\n').length.toLocaleString('en-US')} lines`);
   note(`page payload: ${bytes(onDisk)} on disk (${bytes(deflated)} deflated)`);
 
-  const thumbnailFile = readBytes('thumbnail.png');
+  const thumbnailFile = readBytes('thumbnail.jpg');
   const thumbnail = thumbnailFile.length;
   if (thumbnail > 0) {
-    const card = pngDimensions(thumbnailFile);
+    const card = jpegDimensions(thumbnailFile);
     const cardLabel = card ? `${card.width}×${card.height} · ` : '';
     metric(
-      'Host preview card (`thumbnail.png`)',
+      'Host preview card (`thumbnail.jpg`)',
       bytes(thumbnail),
       `${cardLabel}read by Lively and Wallpaper Engine, never by the page`
     );
-    if (thumbnail > 512 * 1024) {
-      const pixels = card ? card.width * card.height : 0;
-      const density = pixels ? (thumbnail / pixels).toFixed(2) : null;
+    if (thumbnail > 150 * 1024) {
       finding(
         'Low',
         `The Lively / Wallpaper Engine preview card is ${bytes(thumbnail)}`,
-        `thumbnail.png is a ${card ? `${card.width}×${card.height} ` : ''}PNG photograph referenced by LivelyInfo.json and project.json. ` +
-          `PNG is lossless, so it carries ${density ? `${density} bytes per pixel` : 'the whole frame'} where a JPEG of the same ` +
-          `frame lands near ${bytes(Math.round(thumbnail / 8))}. Both hosts draw it at thumbnail size and it ships in every Lively/WE zip.`,
-        'Re-export it as a ~600×340 JPEG (≈60 KB); nothing in the wallpaper itself reads it.'
+        `thumbnail.jpg is a ${card ? `${card.width}×${card.height} ` : ''}JPEG photograph referenced by LivelyInfo.json and project.json. ` +
+          'Both hosts draw it at thumbnail size and it ships in every Lively/WE zip, so a 600 px wide ' +
+          'render at quality ≈80 keeps it in the tens of kilobytes.',
+        'Re-export it at ~600×340 with JPEG quality ≈80; nothing in the wallpaper itself reads it.'
       );
     }
   }
@@ -1495,8 +1510,8 @@ function auditMacHost() {
     if (!/timer\.tolerance\s*=/.test(swift)) {
       throw new Error('no tolerance: the wakeup cannot be coalesced with the system');
     }
-    if (!/guard preferences\.themePreset == \.auto, !isPaused else \{ return \}/.test(swift)) {
-      throw new Error('a pinned palette must never arm a clock timer');
+    if (!/guard preferences\.themePreset == \.auto, !isPaused(, !systemSuspended)? else \{ return \}/.test(swift)) {
+      throw new Error('a pinned, paused or suspended palette must never arm a clock timer');
     }
   });
 
@@ -1587,7 +1602,7 @@ function auditWindowsHost() {
 
   const watchdogInterval = /watchdog = new System\.Windows\.Forms\.Timer \{ Interval = ([\d_]+) \}/.exec(controller);
   const ticks = watchdogInterval ? Math.round(86400 / (Number(watchdogInterval[1].replace(/_/g, '')) / 1000)) : 0;
-  metric('Watchdog wakeups per 24 h (15 s timer)', String(ticks), 'runs whether or not anything is suspended');
+  metric('Watchdog wakeups per 24 h (15 s timer)', String(ticks), 'ticks only while the session is live — parked with the pages when suspended');
 
   check('the watchdog never blocks on a Progman message once windows exist', () => {
     if (!/FindWallpaperHost\(spawn: windows\.Count == 0\)/.test(controller)) {
@@ -1647,7 +1662,8 @@ function auditWindowsHost() {
     );
   }
 
-  if (/ProcessFailed \+= OnProcessFailed/.test(window) && !/Reload/.test(window)) {
+  const rendererCrashHandled = /RendererFailed/.test(window) && /RendererFailed/.test(controller);
+  if (/ProcessFailed \+= OnProcessFailed/.test(window) && !/Reload/.test(window) && !rendererCrashHandled) {
     finding(
       'Best practice',
       'A crashed WebView2 renderer leaves a blank desktop until something else rebuilds it',
